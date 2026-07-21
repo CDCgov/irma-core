@@ -7,6 +7,10 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 
 ## [0.12.2-dev] - TBD
 
+### Added
+
+- Added `InterleaveOrContinue` iterator (similar to `Itertools::interleave`)
+
 ### Fixed
 
 - Fixed the functionality of `InputOptions::new_stdin` by adding a missing

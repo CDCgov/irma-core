@@ -11,7 +11,7 @@ use irma_records::{
         Finish, InputOptions, OutputOptions, PairedWriters, ReadFileZipInThread, RecordWriters, ValidatePaths, WithContext,
         WriteFileZipStdout, WriteRecord,
     },
-    paired::{DeinterleavedPairedReadsExt, ZipPairedReadsExt, ZipReadsError},
+    paired::{DeinterleavedPairedReadsExt, InterleaveOrContinueExt, ZipPairedReadsExt},
 };
 use std::{io::Write, num::NonZeroUsize, path::PathBuf};
 use zoe::prelude::*;
@@ -152,35 +152,15 @@ pub fn trimmer_process(args: TrimmerArgs) -> Result<(), std::io::Error> {
             writer.finish()?;
         }
         PairedIoArgs::TwoInOneOutNoFilter {
-            input_path1,
-            input_path2,
-            mut reader1,
-            mut reader2,
+            reader1,
+            reader2,
             mut writer,
+            ..
         } => {
-            let result = reader1
-                .by_ref()
-                .zip_paired_reads_unchecked(reader2.by_ref())
-                .try_for_each(|pair| {
-                    let [read1, read2] = pair?;
-                    trim_and_write_seq(read1, &trimming_args, &mut writer, &mut counts).map_err(ZipReadsError::IoError)?;
-                    trim_and_write_seq(read2, &trimming_args, &mut writer, &mut counts).map_err(ZipReadsError::IoError)
-                });
-
-            match result {
-                Ok(()) => {}
-                Err(ZipReadsError::ExtraFirstRead(read1)) => {
-                    std::iter::once(Ok(read1))
-                        .chain(reader1)
-                        .try_for_each(|read1| trim_and_write_seq(read1?, &trimming_args, &mut writer, &mut counts))?;
-                }
-                Err(ZipReadsError::ExtraSecondRead(read2)) => {
-                    std::iter::once(Ok(read2))
-                        .chain(reader2)
-                        .try_for_each(|read2| trim_and_write_seq(read2?, &trimming_args, &mut writer, &mut counts))?;
-                }
-                Err(err) => return Err(err.add_path_context(&input_path1, &input_path2)),
-            }
+            reader1.interleave_or_continue(reader2).try_for_each(|record| {
+                let record = record?;
+                trim_and_write_seq(record, &trimming_args, &mut writer, &mut counts)
+            })?;
 
             writer.finish()?;
         }
@@ -269,11 +249,9 @@ enum PairedIoArgs<I, W> {
         writer:  W,
     },
     TwoInOneOutNoFilter {
-        input_path1: PathBuf,
-        input_path2: PathBuf,
-        reader1:     I,
-        reader2:     I,
-        writer:      W,
+        reader1: I,
+        reader2: I,
+        writer:  W,
     },
     OneInTwoOutNoFilter {
         input_path1: PathBuf,
@@ -402,8 +380,6 @@ fn parse_trimmer_args(args: TrimmerArgs) -> std::io::Result<ParsedTrimmerArgs> {
             // Case 2: In 1, In 2, Out 1 (interleaved Illumina), no widow filtering
             (RecordWriters::SingleEnd(writer), false) => (
                 PairedIoArgs::TwoInOneOutNoFilter {
-                    input_path1,
-                    input_path2,
                     reader1,
                     reader2,
                     writer,
