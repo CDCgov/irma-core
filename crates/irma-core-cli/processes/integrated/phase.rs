@@ -1,18 +1,35 @@
 //! Phase distance calculation and group assignment.
 //!
-//! The central IRMA script supplies two TSV files exported from `call.pl`. The
-//! Frequencies TSV has header columns `Position`, `Allele`, and `Frequency`.
-//! Positions are positive and 1-based. The Counted Patterns TSV has header
-//! columns `Pattern` and `Count`. Pattern characters follow sorted unique
-//! positions in the frequency TSV.
+//! The central IRMA script supplies two tab-separated files exported from
+//! `call.pl`, along with the `<ctype>-variants.txt` table:
+//!
+//! - The variant frequencies TSV must have the exact header `Position`,
+//!   `Allele`, `Frequency`, in that tab-separated order. Positions are positive
+//!   and 1-based, alleles are uppercase `A`, `C`, `G`, or `T`, and frequencies
+//!   are between 0 and 1.
+//! - The counted patterns TSV must have the exact header `Pattern`, `Count`, in
+//!   that tab-separated order. Each pattern has one character per distinct
+//!   frequency-TSV position, ordered by position. Counts are positive `u64`
+//!   integers. Duplicate patterns are combined.
+//! - The variants table must have `Position` in column 2 and `Minority_Allele`
+//!   in column 5. Its variants must match those in the frequency TSV
+//!   one-to-one.
 //!
 //! All four [legacy distance
 //! measures](https://wonder.cdc.gov/controller/pdf/Updated_Phasing_Methods.pdf)
-//! are computed once per pair, retaining the lower triangle in memory. Phase
-//! groups are determined by identifying connected components where the EXPENRD
-//! distance is below a threshold. Only explicitly selected matrices are
-//! written. After validating all inputs and writing the matrices, the variants
-//! table is overwritten in place with a trailing `Phase` column.
+//! are computed once per variant pair, retaining the lower triangle in memory.
+//! Phase groups are connected components of pairs whose EXPENRD distance is at
+//! most the configured threshold. Only selected distance matrices are written,
+//! each as a symmetric square matrix with a `.sqm` suffix. The variants table
+//! is overwritten with a trailing `Phase` column.
+//!
+//! `--threads` sets the maximum number of workers and defaults to 1. Distances
+//! are calculated sequentially when one worker is requested or when there are
+//! fewer variant pairs than requested workers. Otherwise, pairs are calculated
+//! in parallel.
+
+// A heuristic for workloads with extremely large numbers of variant pairs is
+// planned, but not yet implemented.
 
 use clap::Args;
 use irma_records::io::{Finish, InputOptions, OutputOptions};
@@ -312,7 +329,7 @@ fn suffixed_path(prefix: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(path)
 }
 
-// These column locations match the variants table in IRMA v1.4.0.
+// These column locations match the variants table as of IRMA v1.4.0.
 /// Index of the "Position" column in the `-variants.txt` table.
 const POSITION_COLUMN: usize = 1;
 /// Index of the "Minority_Allele" column in the `-variants.txt` table.
