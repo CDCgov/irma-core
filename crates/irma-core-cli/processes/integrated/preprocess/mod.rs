@@ -15,7 +15,7 @@ use irma_records::{
     fastq::ReadTransforms,
     hashing::get_hasher,
     io::{Finish, InputOptions, OutputOptions, ReadFileZipInThread, RecordReaders, ValidatePaths, WithContext},
-    paired::{ReadSide, ZipPairedReadsError, ZipPairedReadsExt},
+    paired::{ReadSide, ZipReadsError, ZipReadsExt},
 };
 use std::{
     collections::HashMap,
@@ -247,12 +247,12 @@ fn trim_and_deflate(
 
             match result {
                 Ok(()) => {}
-                Err(ZipPairedReadsError::IoError(e)) => return Err(e),
-                Err(ZipPairedReadsError::BadHeaders {
+                Err(ZipReadsError::IoError(e)) => return Err(e),
+                Err(ZipReadsError::BadHeaders {
                     records: [r1, r2],
                     source,
                 }) => {
-                    let err = ZipPairedReadsError::BadHeaders {
+                    let err = ZipReadsError::BadHeaders {
                         records: [r1.as_view(), r2.as_view()],
                         source,
                     }
@@ -270,8 +270,8 @@ fn trim_and_deflate(
                         std::io::Result::Ok(())
                     })?;
                 }
-                Err(ZipPairedReadsError::ExtraFirstRead(r1)) => {
-                    let err = ZipPairedReadsError::ExtraFirstRead(r1.as_view()).add_path_context(input_path1, input_path2);
+                Err(ZipReadsError::ExtraFirstRead(r1)) => {
+                    let err = ZipReadsError::ExtraFirstRead(r1.as_view()).add_path_context(input_path1, input_path2);
 
                     err.warn(MODULE, "`--filter-widows` or `-f` is being disabled for the remainder of the processing. Consider rerunning with corrected inputs.", true);
 
@@ -280,8 +280,8 @@ fn trim_and_deflate(
                         std::io::Result::Ok(())
                     })?;
                 }
-                Err(ZipPairedReadsError::ExtraSecondRead(r2)) => {
-                    let err = ZipPairedReadsError::ExtraSecondRead(r2.as_view()).add_path_context(input_path1, input_path2);
+                Err(ZipReadsError::ExtraSecondRead(r2)) => {
+                    let err = ZipReadsError::ExtraSecondRead(r2.as_view()).add_path_context(input_path1, input_path2);
 
                     err.warn(MODULE, "`--filter-widows` or `-f` is being disabled for the remainder of the processing. Consider rerunning with corrected inputs.", true);
 

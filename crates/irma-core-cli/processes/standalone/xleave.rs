@@ -3,7 +3,7 @@
 use clap::Args;
 use irma_records::{
     io::{DispatchFastX, InputOptions, OutputOptions, RecordWriters, ValidatePaths, WriteRecords},
-    paired::{DeinterleavedPairedReadsExt, ZipPairedReadsExt},
+    paired::{DeinterleavedPairedReadsExt, ZipReadsExt},
 };
 use std::path::PathBuf;
 

@@ -15,6 +15,10 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 
 - Fixed the functionality of `InputOptions::new_stdin` by adding a missing
   `open` method
+- The `ZipReads` iterator no longer offers an unchecked option. The generic
+  controlling checking has been removed, `ZipPairedReadsError` is renamed to
+  `ZipReadsError`, and `ZipPairedReadsExt` is renamed to `ZipReadsExt` and no
+  longer has the unchecked method
 
 ### Removed
 

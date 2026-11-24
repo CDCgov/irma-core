@@ -11,7 +11,7 @@ use irma_records::{
         Finish, InputOptions, OutputOptions, PairedWriters, ReadFileZipInThread, RecordWriters, ValidatePaths, WithContext,
         WriteFileZipStdout, WriteRecord,
     },
-    paired::{DeinterleavedPairedReadsExt, InterleaveOrContinueExt, ZipPairedReadsExt},
+    paired::{DeinterleavedPairedReadsExt, InterleaveOrContinueExt, ZipReadsExt},
 };
 use std::{io::Write, num::NonZeroUsize, path::PathBuf};
 use zoe::prelude::*;

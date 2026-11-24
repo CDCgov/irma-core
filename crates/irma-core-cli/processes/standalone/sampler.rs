@@ -8,7 +8,7 @@ use irma_records::{
         RecordWriters, SequenceWriter, ValidatePaths, WithContext, WriteFileZipStdout, WriteRecord,
         WriteRecordCompatibleItem, WriteRecords, is_gz,
     },
-    paired::{DeinterleavedPairedReadsExt, ZipPairedReadsExt},
+    paired::{DeinterleavedPairedReadsExt, ZipReadsExt},
 };
 use rand::{SeedableRng, make_rng};
 use rand_xoshiro::Xoshiro256StarStar;
