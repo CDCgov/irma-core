@@ -193,28 +193,6 @@ where
     R1: Iterator<Item = std::io::Result<A>>,
     A: HeaderReadable + WriteRecord<WriteFileZipStdout> + Debug + Sync + Send + 'static,
     std::io::Result<A>: WriteRecord<WriteFileZipStdout>, {
-    // Don't perform sampling if target is higher than population sequence count
-    if let SamplingTarget::Count(target_count) = target
-        && let Some(seq_count) = seq_count
-        && target_count > seq_count
-    {
-        eprintln!(
-            "Sampler Warning: Target sample size ({target_count}) was greater than population size ({seq_count}); no downsampling has occurred.",
-        );
-        match writer {
-            RecordWriters::SingleEnd(writer) => {
-                reader.write_records(writer)?;
-            }
-            RecordWriters::PairedEnd(writer) => {
-                reader
-                    .deinterleave()
-                    .map(|res| res.map_err(|e| e.add_path_context(input_path1)))
-                    .write_records(writer)?;
-            }
-        }
-        return Ok((seq_count, seq_count));
-    }
-
     match writer {
         RecordWriters::SingleEnd(writer) => sample_and_write_results(reader, writer, target, seq_count, rng),
         RecordWriters::PairedEnd(writer) => {
@@ -244,18 +222,6 @@ where
     let iterator = reader1
         .zip_paired_reads(reader2)
         .map(|res| res.map_err(|e| e.add_path_context(&input_paths[0], &input_paths[1])));
-
-    // Don't perform sampling if target is higher than population sequence count
-    if let SamplingTarget::Count(target_count) = target
-        && let Some(seq_count) = seq_count
-        && target_count > seq_count
-    {
-        eprintln!(
-            "Sampler Warning: Target sample size ({target_count}) was greater than population size ({seq_count}); no downsampling has occurred.",
-        );
-        iterator.write_records(writer)?;
-        return Ok((seq_count, seq_count));
-    }
 
     sample_and_write_results(iterator, writer, target, seq_count, rng)
 }
@@ -341,9 +307,18 @@ where
         SamplingTarget::Count(target) => {
             if let Some(total_items) = seq_count {
                 total_original = total_items;
-                SkipSampler::new(iterator, target, total_items, &mut rng)?
-                    .inspect(|_| total_downsampled += 1)
-                    .write_records(writer)?;
+
+                match SkipSampler::new(iterator, target, total_items, &mut rng) {
+                    Ok(iter) => iter.inspect(|_| total_downsampled += 1).write_records(writer)?,
+                    Err(err) => {
+                        eprintln!(
+                            "Sampler Warning: Target sample size ({requested}) was greater than population size ({available}); no downsampling has occurred.",
+                            requested = err.requested,
+                            available = err.available,
+                        );
+                        err.iter.inspect(|_| total_downsampled += 1).write_records(writer)?
+                    }
+                };
             } else {
                 let samples = downsample_reservoir(iterator.inspect(|_| total_original += 1), &mut rng, target);
                 total_downsampled = samples.len();
