@@ -1,6 +1,12 @@
 [net]
 git-fetch-with-cli = true # use the `git` executable for git operations
 
+[unstable]
+profile-rustflags = true
+
+[profile.prod.package.multiversion-macros]
+rustflags = ["--cfg", "multiversion_allow_slow_avx512"]
+
 [target.x86_64-apple-darwin]
 rustflags = [
     "-C",
