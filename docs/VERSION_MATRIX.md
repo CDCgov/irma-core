@@ -4,6 +4,7 @@ This matrix can help with tracking which version of IRMA-core shipped with which
 
 | IRMA version    | IRMA-core version | Notes                                                                                              |
 | --------------- | ----------------- | -------------------------------------------------------------------------------------------------- |
+| v1.5.0          | 0.12.1            | The `phase` process is now used to calculate and write distance matrices.                          |
 | v1.4.0          | 0.11.0            | Deterministic phase numbering; AVX512 multiversioning in Zoe                                       |
 | v1.3.4 - v1.3.5 | 0.10.0            | Fix bug with tabs in FASTQ headers                                                                 |
 | v1.3.2 - v1.3.3 | 0.9.1             | Integrates a new `phase` process; exposes experimental `aligner` for `ASSEM_PROG`                  |
