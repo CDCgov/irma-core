@@ -7,9 +7,15 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 
 ## [0.12.2-dev] - TBD
 
+### Fixed
+
+- Fixed the functionality of `InputOptions::new_stdin` by adding a missing
+  `open` method
+
 ### Removed
 
-- Removed `ReaderType`, `InputType`, `OutputType`, `InputContext`, `OutputContext`, and `PairedErrors` from the library
+- Removed `ReaderType`, `InputType`, `OutputType`, `InputContext`,
+  `OutputContext`, and `PairedErrors` from the library
 
 ## [0.12.1] - 2026-11-24
 

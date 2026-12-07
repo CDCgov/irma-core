@@ -629,6 +629,18 @@ impl InputOptions<'_, File> {
     }
 }
 
+impl InputOptions<'_, Stdin> {
+    /// Opens [`Stdin`] for reading, wrapping it in a [`BufReader`].
+    ///
+    /// ## Errors
+    ///
+    /// This method is infallible. Any failed reads from the reader will also
+    /// have context due to the [`WithContext`] wrapper.
+    pub fn open(self) -> std::io::Result<WithContext<BufReader<Stdin>>> {
+        self.open_readable()
+    }
+}
+
 impl InputOptions<'_, ReadFileZip> {
     /// Opens the [`ReadFileZip`], wrapping it in a [`BufReader`].
     ///
