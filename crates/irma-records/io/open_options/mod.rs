@@ -12,15 +12,14 @@
 //! [`readers`]: crate::io::readers
 //! [`writers`]: crate::io::writers
 
-mod context;
+pub(crate) mod context;
 mod input_options;
 mod output_options;
 
-pub use context::*;
 pub use input_options::*;
 pub use output_options::*;
 
-use crate::io::{PairedWriters, RecordReaders, RecordWriters};
+use crate::io::{PairedWriters, RecordReaders, RecordWriters, context::PairedErrors};
 use std::path::Path;
 
 /// A struct holding two optional paired paths.
@@ -41,7 +40,6 @@ impl<'a> OptionalPaths<'a> {
     ///
     /// This is similar to [`PairedStruct::try_map`], but it changes the type of
     /// the paired data to [`RecordReaders`].
-    #[allow(dead_code)]
     fn try_map_readers<U, F>(self, op: F) -> Result<RecordReaders<U>, PairedErrors>
     where
         F: Fn(Option<&'a Path>) -> std::io::Result<U>, {
@@ -79,7 +77,6 @@ trait PairedStruct<T> {
     type Paired<U>;
 
     /// Maps the paired data (potentially to a different type) via a closure.
-    #[allow(dead_code)]
     fn map<U, F>(self, op: F) -> Self::Paired<U>
     where
         F: Fn(T) -> U;

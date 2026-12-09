@@ -1,6 +1,8 @@
 use crate::io::{
-    FastXReader, GzipReaderInThread, InputContext, IterWithContext, OptionalPaths, PairedErrors, ReadFileStdin, ReadFileZip,
-    ReadFileZipInThread, ReaderType, RecordReaders, WithContext, open_options::PairedStruct,
+    FastXReader, GzipReaderInThread, IterWithContext, OptionalPaths, ReadFileStdin, ReadFileZip, ReadFileZipInThread,
+    RecordReaders, WithContext,
+    context::{InputContext, PairedErrors, ReaderType},
+    open_options::PairedStruct,
 };
 use std::{
     fs::File,

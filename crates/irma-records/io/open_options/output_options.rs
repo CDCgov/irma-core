@@ -1,5 +1,6 @@
 use crate::io::{
-    OptionalPaths, OutputContext, PairedErrors, RecordWriters, WithContext, WriteFileStdout, WriteFileZipStdout,
+    OptionalPaths, RecordWriters, WithContext, WriteFileStdout, WriteFileZipStdout,
+    context::{OutputContext, PairedErrors},
     open_options::PairedStruct,
 };
 use std::{

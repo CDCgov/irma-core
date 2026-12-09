@@ -7,6 +7,10 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 
 ## [0.12.2-dev] - TBD
 
+### Removed
+
+- Removed `ReaderType`, `InputType`, `OutputType`, `InputContext`, `OutputContext`, and `PairedErrors` from the library
+
 ## [0.12.1] - 2026-11-24
 
 ### Fixed
