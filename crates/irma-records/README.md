@@ -55,8 +55,8 @@ analysis steps.
 For format-agnostic FASTA or FASTQ input, start with [`io::FastXReader`]. For
 file-opening helpers, see [`io::InputOptions`] and [`io::OutputOptions`]. For
 FASTQ read cleanup, see [`fastq::ReadTransforms`]. For paired-end streams, see
-[`paired::ZipPairedReadsExt`] and [`paired::DeinterleavedPairedReadsExt`]. For
-aligned read-pair merging, see [`sam::SamMergeablePairs`].
+[`paired::ZipReadsExt`] and [`paired::DeinterleavedPairedReadsExt`]. For aligned
+read-pair merging, see [`sam::SamMergeablePairs`].
 
 ## License and Notices
 

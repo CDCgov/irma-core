@@ -29,6 +29,9 @@ use std::path::Path;
 pub struct OptionalPaths<'a> {
     /// The optional first path. If [`None`], this corresponds to
     /// [`InputType::Stdin`] or [`OutputType::Stdout`].
+    ///
+    /// [`InputType::Stdin`]: context::InputType::Stdin
+    /// [`OutputType::Stdout`]: context::OutputType::Stdout
     path1: Option<&'a Path>,
     /// The optional second path. If [`None`], the means `path1` is unpaired.
     path2: Option<&'a Path>,

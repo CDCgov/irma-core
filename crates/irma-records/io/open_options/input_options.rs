@@ -1,5 +1,5 @@
 use crate::io::{
-    FastXReader, GzipReaderInThread, IterWithContext, OptionalPaths, ReadFileStdin, ReadFileZip, ReadFileZipInThread,
+    FastXReader, GzipReaderInThread, IterWithContext, OptionalPaths, ReadFileStdin, ReadFileZip, ReadFileZipStdin,
     RecordReaders, WithContext,
     context::{InputContext, PairedErrors, ReaderType},
     open_options::PairedStruct,
@@ -20,7 +20,7 @@ use zoe::{
 ///
 /// - Handling unpaired or paired inputs
 /// - Interpreting the paths in multiple ways, such as [`File`],
-///   [`ReadFileZip`], [`ReadFileZipInThread`], and [`ReadFileStdin`]
+///   [`ReadFileZip`], and [`ReadFileStdin`]
 /// - Parsing the inputs into [`FastQReader`], [`FastaReader`], [`FastXReader`],
 ///   or [`SamReader`]
 /// - Automatically adding context including the path and record type (if
@@ -32,17 +32,18 @@ use zoe::{
 ///
 /// 1. Select the appropriate constructor:
 ///    - [`InputOptions::new_from_path`]: This is used when a single input file
-///      is being opened from a path, compatible with [`File`], [`ReadFileZip`],
-///      and [`ReadFileZipInThread`].
+///      is being opened from a path, compatible with [`File`] and
+///      [`ReadFileZip`].
 ///    - [`InputOptions::new_from_opt_path`]: This is used when a single input
 ///      file is being opened from an optional path, compatible with
-///      [`ReadFileStdin`]. If the path is not provided, stdin is used.
+///      [`ReadFileStdin`] and [`ReadFileZipStdin`]. If the path is not
+///      provided, stdin is used.
 ///    - [`InputOptions::new_from_paths`]: This is used when potentially paired
-///      input files are being opened. This is compatible with [`File`],
-///      [`ReadFileZip`], and [`ReadFileZipInThread`].
+///      input files are being opened. This is compatible with [`File`] and
+///      [`ReadFileZip`].
 ///    - [`InputOptions::new_from_opt_paths`]: This is used when potentially
 ///      paired input files are being opened, and the first path is optional.
-///      This is compatible with [`ReadFileStdin`].
+///      This is compatible with [`ReadFileStdin`] and [`ReadFileZipStdin`].
 /// 2. Call a method to interpret the path as something readable. The options
 ///    may differ depending on the constructor used.
 ///    - `use_file`: Interpret the path as a regular file ([`File`])
@@ -50,10 +51,13 @@ use zoe::{
 ///      ([`ReadFileZip`])
 ///    - `use_file_or_stdin`: Interprets the optional path as a regular file or
 ///      stdin if no path is provided ([`ReadFileStdin`])
-/// 3. If using `use_file_or_zip`, optionally specify that the decoding should
-///    happen eagerly on a separate thread with `decode_in_thread`. This is
-///    useful when the contents are processed in a streamed manner (i.e., not
-///    collected).
+///    - `use_file_zip_or_stdin`: Interprets the optional path as a regular
+///      file, a zipped file, or stdin if no path is provided
+///      ([`ReadFileZipStdin`])
+/// 3. If using `use_file_or_zip` or `use_file_zip_or_stdin`, optionally specify
+///    that the decoding should happen eagerly on a separate thread with
+///    `decode_in_thread`. This is useful when the contents are processed in a
+///    streamed manner (i.e., not collected).
 /// 4. Optionally parse the input as a particular record format:
 ///    - `parse_fastq`: Parses the input as a FASTQ file ([`FastQReader`])
 ///    - `parse_fasta`: Parses the input as a FASTA file ([`FastaReader`])
@@ -107,7 +111,7 @@ impl<'a> InputOptions<'a, &'a Path> {
     /// Creates a new [`InputOptions`] from a specified path.
     ///
     /// This can then be interpreted as [`File`], [`ReadFileZip`], or
-    /// [`ReadFileZipInThread`].
+    /// [`ReadFileZipStdin`].
     pub fn new_from_path<P>(path: &'a P) -> Self
     where
         P: AsRef<Path> + ?Sized, {
@@ -174,6 +178,18 @@ impl<'a> InputOptions<'a, Option<&'a Path>> {
                 .and_then(|path| ReadFileStdin::open(path).map_err(PairedErrors::Err1)),
         }
     }
+
+    /// Interprets the optional path using [`ReadFileZipStdin`], which supports
+    /// regular files, compressed files, and stdin (in the case that no path was
+    /// provided).
+    pub fn use_file_zip_or_stdin(self) -> InputOptions<'a, ReadFileZipStdin> {
+        InputOptions {
+            context: self.context,
+            input:   self
+                .input
+                .and_then(|path| ReadFileZipStdin::open(path).map_err(PairedErrors::Err1)),
+        }
+    }
 }
 
 impl<'a> InputOptions<'a, RecordReaders<&'a Path>> {
@@ -184,7 +200,7 @@ impl<'a> InputOptions<'a, RecordReaders<&'a Path>> {
     /// should be `Some`, and for an unpaired input, `path2` should be `None`.
     ///
     /// The paths can then be interpreted as [`File`], [`ReadFileZip`], or
-    /// [`ReadFileZipInThread`].
+    /// [`ReadFileZipStdin`].
     pub fn new_from_paths<P>(path1: &'a P, path2: Option<&'a P>) -> Self
     where
         P: AsRef<Path> + ?Sized, {
@@ -252,6 +268,17 @@ impl<'a> InputOptions<'a, OptionalPaths<'a>> {
             input:   self.input.and_then(|paths| paths.try_map_readers(ReadFileStdin::open)),
         }
     }
+
+    /// Interprets the optional path(s) using [`ReadFileZipStdin`].
+    ///
+    /// Only `path1` has the potential of being [`ReadFileZipStdin::Stdin`],
+    /// since if `path2` is `None`, this corresponds to unpaired input.
+    pub fn use_file_zip_or_stdin(self) -> InputOptions<'a, RecordReaders<ReadFileZipStdin>> {
+        InputOptions {
+            context: self.context,
+            input:   self.input.and_then(|paths| paths.try_map_readers(ReadFileZipStdin::open)),
+        }
+    }
 }
 
 impl<'a> InputOptions<'a, ReadFileZip> {
@@ -261,15 +288,29 @@ impl<'a> InputOptions<'a, ReadFileZip> {
     ///
     /// If the contents are collected before the program continues, this is
     /// unlikely to add benefit.
-    pub fn decode_in_thread(self) -> InputOptions<'a, ReadFileZipInThread> {
+    pub fn decode_in_thread(self) -> InputOptions<'a, ReadFileZip<GzipReaderInThread>> {
         InputOptions {
             context: self.context,
-            input:   self.input.and_then(|input| match input {
-                ReadFileZip::File(file) => Ok(ReadFileZipInThread::File(file)),
-                ReadFileZip::Zipped(decoder) => Ok(ReadFileZipInThread::Zipped(
-                    GzipReaderInThread::from_decoder(decoder).map_err(PairedErrors::Err1)?,
-                )),
-            }),
+            input:   self
+                .input
+                .and_then(|input| input.decode_in_thread().map_err(PairedErrors::Err1)),
+        }
+    }
+}
+
+impl<'a> InputOptions<'a, ReadFileZipStdin> {
+    /// Performs decoding of a GZIP file in a separate thread and sends them
+    /// back using an anonymous pipe, which can speed up streamed processing of
+    /// the contents.
+    ///
+    /// If the contents are collected before the program continues, this is
+    /// unlikely to add benefit.
+    pub fn decode_in_thread(self) -> InputOptions<'a, ReadFileZipStdin<GzipReaderInThread>> {
+        InputOptions {
+            context: self.context,
+            input:   self
+                .input
+                .and_then(|input| input.decode_in_thread().map_err(PairedErrors::Err1)),
         }
     }
 }
@@ -281,7 +322,7 @@ impl<'a> InputOptions<'a, RecordReaders<ReadFileZip>> {
     ///
     /// If the contents are collected before the program continues, this is
     /// unlikely to add benefit.
-    pub fn decode_in_thread(self) -> InputOptions<'a, RecordReaders<ReadFileZipInThread>> {
+    pub fn decode_in_thread(self) -> InputOptions<'a, RecordReaders<ReadFileZip<GzipReaderInThread>>> {
         let srcs = match self.input {
             Ok(src) => src,
             Err(e) => {
@@ -292,10 +333,34 @@ impl<'a> InputOptions<'a, RecordReaders<ReadFileZip>> {
             }
         };
 
-        let input = srcs.try_map(|input| match input {
-            ReadFileZip::File(file) => Ok(ReadFileZipInThread::File(file)),
-            ReadFileZip::Zipped(decoder) => Ok(ReadFileZipInThread::Zipped(GzipReaderInThread::from_decoder(decoder)?)),
-        });
+        let input = srcs.try_map(|input| input.decode_in_thread());
+
+        InputOptions {
+            context: self.context,
+            input,
+        }
+    }
+}
+
+impl<'a> InputOptions<'a, RecordReaders<ReadFileZipStdin>> {
+    /// Performs decoding of a GZIP file in a separate thread and sends them
+    /// back using an anonymous pipe, which can speed up streamed processing of
+    /// the contents.
+    ///
+    /// If the contents are collected before the program continues, this is
+    /// unlikely to add benefit.
+    pub fn decode_in_thread(self) -> InputOptions<'a, RecordReaders<ReadFileZipStdin<GzipReaderInThread>>> {
+        let srcs = match self.input {
+            Ok(src) => src,
+            Err(e) => {
+                return InputOptions {
+                    context: self.context,
+                    input:   Err(e),
+                };
+            }
+        };
+
+        let input = srcs.try_map(|input| input.decode_in_thread());
 
         InputOptions {
             context: self.context,
@@ -641,7 +706,7 @@ impl InputOptions<'_, Stdin> {
     }
 }
 
-impl InputOptions<'_, ReadFileZip> {
+impl<Z: Read> InputOptions<'_, ReadFileZip<Z>> {
     /// Opens the [`ReadFileZip`], wrapping it in a [`BufReader`].
     ///
     /// ## Errors
@@ -649,21 +714,20 @@ impl InputOptions<'_, ReadFileZip> {
     /// IO errors when opening the file are propagated. Context is added that
     /// includes the path. Any failed reads from the reader will also have
     /// similar context due to the [`WithContext`] wrapper.
-    pub fn open(self) -> std::io::Result<WithContext<BufReader<ReadFileZip>>> {
+    pub fn open(self) -> std::io::Result<WithContext<BufReader<ReadFileZip<Z>>>> {
         self.open_readable()
     }
 }
 
-impl InputOptions<'_, ReadFileZipInThread> {
-    /// Opens the [`ReadFileZipInThread`], wrapping it in a [`BufReader`].
+impl<Z: Read> InputOptions<'_, ReadFileZipStdin<Z>> {
+    /// Opens the [`ReadFileZipStdin`], wrapping it in a [`BufReader`].
     ///
     /// ## Errors
     ///
-    /// IO errors when opening the file or forming the pipe are propagated.
-    /// Context is added that includes the path. Any failed reads from the
-    /// reader will also have similar context due to the [`WithContext`]
-    /// wrapper.
-    pub fn open(self) -> std::io::Result<WithContext<BufReader<ReadFileZipInThread>>> {
+    /// IO errors when opening the file are propagated. Context is added that
+    /// includes the path. Any failed reads from the reader will also have
+    /// similar context due to the [`WithContext`] wrapper.
+    pub fn open(self) -> std::io::Result<WithContext<BufReader<ReadFileZipStdin<Z>>>> {
         self.open_readable()
     }
 }
@@ -771,7 +835,7 @@ impl InputOptions<'_, RecordReaders<File>> {
     }
 }
 
-impl InputOptions<'_, RecordReaders<ReadFileZip>> {
+impl<Z: Read> InputOptions<'_, RecordReaders<ReadFileZip<Z>>> {
     /// Opens the potentially paired [`ReadFileZip`] inputs, wrapping each in a
     /// [`BufReader`].
     ///
@@ -780,22 +844,21 @@ impl InputOptions<'_, RecordReaders<ReadFileZip>> {
     /// IO errors when opening the files are propagated. Context is added that
     /// includes the path. Any failed reads from the readers will also have
     /// similar context due to the [`WithContext`] wrapper.
-    pub fn open(self) -> std::io::Result<RecordReaders<BufReader<WithContext<ReadFileZip>>>> {
+    pub fn open(self) -> std::io::Result<RecordReaders<BufReader<WithContext<ReadFileZip<Z>>>>> {
         self.open_readable().map(|readers| readers.map(BufReader::new))
     }
 }
 
-impl InputOptions<'_, RecordReaders<ReadFileZipInThread>> {
-    /// Opens the potentially paired [`ReadFileZipInThread`] inputs, wrapping
-    /// each in a [`BufReader`].
+impl<Z: Read> InputOptions<'_, RecordReaders<ReadFileZipStdin<Z>>> {
+    /// Opens the potentially paired [`ReadFileZipStdin`] inputs, wrapping each
+    /// in a [`BufReader`].
     ///
     /// ## Errors
     ///
-    /// IO errors when opening the files or forming the pipe are propagated.
-    /// Context is added that includes the path. Any failed reads from the
-    /// readers will also have similar context due to the [`WithContext`]
-    /// wrapper.
-    pub fn open(self) -> std::io::Result<RecordReaders<BufReader<WithContext<ReadFileZipInThread>>>> {
+    /// IO errors when opening the files are propagated. Context is added that
+    /// includes the path. Any failed reads from the readers will also have
+    /// similar context due to the [`WithContext`] wrapper.
+    pub fn open(self) -> std::io::Result<RecordReaders<BufReader<WithContext<ReadFileZipStdin<Z>>>>> {
         self.open_readable().map(|readers| readers.map(BufReader::new))
     }
 }
@@ -888,5 +951,96 @@ where
     /// similar context due to the [`WithContext`] wrapper.
     pub fn open(self) -> std::io::Result<RecordReaders<WithContext<SamReader<R, T>>>> {
         self.open_iter()
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use crate::io::InputOptions;
+    use std::path::PathBuf;
+
+    #[test]
+    #[rustfmt::skip]
+    fn input_options() {
+        let path = PathBuf::new();
+
+        // These would cause the test to block
+        // let _ = InputOptions::new_stdin().open();
+        // let _ = InputOptions::new_stdin().parse_fasta().open();
+        // let _ = InputOptions::new_stdin().parse_fastq().open();
+        // let _ = InputOptions::new_stdin().parse_fastx().open();
+        // let _ = InputOptions::new_stdin().parse_sam().open();
+
+        let _ = InputOptions::new_from_path(&path).use_file().open();
+        let _ = InputOptions::new_from_path(&path).use_file().parse_fasta().open();
+        let _ = InputOptions::new_from_path(&path).use_file().parse_fastq().open();
+        let _ = InputOptions::new_from_path(&path).use_file().parse_fastx().open();
+        let _ = InputOptions::new_from_path(&path).use_file().parse_sam().open();
+
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().parse_fasta().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().parse_fastq().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().parse_fastx().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().parse_sam().open();
+
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().decode_in_thread().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().decode_in_thread().parse_fasta().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().decode_in_thread().parse_fastq().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().decode_in_thread().parse_fastx().open();
+        let _ = InputOptions::new_from_path(&path).use_file_or_zip().decode_in_thread().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_or_stdin().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_or_stdin().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_or_stdin().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_or_stdin().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_or_stdin().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().decode_in_thread().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_path(Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_sam().open();
+
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file().parse_fasta().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file().parse_fastq().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file().parse_fastx().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file().parse_sam().open();
+
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().parse_fasta().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().parse_fastq().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().parse_fastx().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().parse_sam().open();
+
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().decode_in_thread().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().decode_in_thread().parse_fasta().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().decode_in_thread().parse_fastq().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().decode_in_thread().parse_fastx().open();
+        let _ = InputOptions::new_from_paths(&path, Some(&path)).use_file_or_zip().decode_in_thread().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_or_stdin().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_or_stdin().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_or_stdin().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_or_stdin().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_or_stdin().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().parse_sam().open();
+
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().decode_in_thread().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fasta().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fastq().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_fastx().open();
+        let _ = InputOptions::new_from_opt_paths(Some(&path), Some(&path)).use_file_zip_or_stdin().decode_in_thread().parse_sam().open();
     }
 }

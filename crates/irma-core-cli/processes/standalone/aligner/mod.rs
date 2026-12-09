@@ -3,7 +3,9 @@ use crate::aligner::{
     writers::{write_alignment, write_header},
 };
 use clap::{Args, builder::RangedI64ValueParser};
-use irma_records::io::{FastX, FastXReader, Finish, OutputOptions, ReadFileZipInThread, ValidatePaths, WithContext};
+use irma_records::io::{
+    FastX, FastXReader, Finish, GzipReaderInThread, OutputOptions, ReadFileZip, ValidatePaths, WithContext,
+};
 use std::{cell::RefCell, cmp::Ordering, path::PathBuf};
 use zoe::{
     alignment::{Alignment, LocalProfiles, MaybeAligned, ScoreParams, SharedProfiles, TracebackBuffer},
@@ -28,7 +30,7 @@ mod arg_parsing;
 mod writers;
 
 /// A type alias for the query reader used by `aligner`.
-type QueryReader = WithContext<FastXReader<ReadFileZipInThread>>;
+type QueryReader = WithContext<FastXReader<ReadFileZip<GzipReaderInThread>>>;
 
 thread_local! {
     /// A reusable traceback buffer for 1-pass alignment to reduce impact of

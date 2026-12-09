@@ -10,6 +10,13 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 ### Added
 
 - Added `InterleaveOrContinue` iterator (similar to `Itertools::interleave`)
+- Added `ReadFileZipStdin` as a reader, and allow it to be created with
+  `InputOptions`
+
+### Changed
+
+- `ReadFileZip` and `ReadFileZipInThread` have been combined into a single type
+  with a generic controlling how zipped decoding occurs
 
 ### Fixed
 

@@ -14,7 +14,7 @@ use foldhash::fast::SeedableRandomState;
 use irma_records::{
     fastq::ReadTransforms,
     hashing::get_hasher,
-    io::{Finish, InputOptions, OutputOptions, ReadFileZipInThread, RecordReaders, ValidatePaths, WithContext},
+    io::{Finish, GzipReaderInThread, InputOptions, OutputOptions, ReadFileZip, RecordReaders, ValidatePaths, WithContext},
     paired::{ReadSide, ZipReadsError, ZipReadsExt},
 };
 use std::{
@@ -130,7 +130,7 @@ pub fn preprocess_process(args: PreprocessArgs) -> Result<(), std::io::Error> {
 /// context.
 struct Reader {
     path: PathBuf,
-    iter: WithContext<FastQReader<ReadFileZipInThread>>,
+    iter: WithContext<FastQReader<ReadFileZip<GzipReaderInThread>>>,
 }
 
 type TableWriter = BufWriter<WithContext<File>>;

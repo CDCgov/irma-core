@@ -8,8 +8,8 @@ use clap::Args;
 use core::fmt;
 use irma_records::{
     io::{
-        Finish, InputOptions, OutputOptions, PairedWriters, ReadFileZipInThread, RecordWriters, ValidatePaths, WithContext,
-        WriteFileZipStdout, WriteRecord,
+        Finish, GzipReaderInThread, InputOptions, OutputOptions, PairedWriters, ReadFileZip, RecordWriters, ValidatePaths,
+        WithContext, WriteFileZipStdout, WriteRecord,
     },
     paired::{DeinterleavedPairedReadsExt, InterleaveOrContinueExt, ZipReadsExt},
 };
@@ -319,7 +319,7 @@ impl fmt::Display for PairedIoStrategy {
 
 /// Parsed arguments for the `trimmer` subprocess
 struct ParsedTrimmerArgs {
-    io_args:               PairedIoArgs<WithContext<FastQReader<ReadFileZipInThread>>, WriteFileZipStdout>,
+    io_args:               PairedIoArgs<WithContext<FastQReader<ReadFileZip<GzipReaderInThread>>>, WriteFileZipStdout>,
     strategy:              PairedIoStrategy,
     trimming_args:         ParsedTrimmerOptions,
     primer_file:           Option<PathBuf>,

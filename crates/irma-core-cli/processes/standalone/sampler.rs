@@ -4,7 +4,7 @@ use clap::Args;
 use irma_records::{
     hashing::get_seed,
     io::{
-        DispatchFastX, FastXReader, FastXType, InputOptions, OutputOptions, ReadFileZipInThread, RecordReaders,
+        DispatchFastX, FastXReader, FastXType, GzipReaderInThread, InputOptions, OutputOptions, ReadFileZip, RecordReaders,
         RecordWriters, SequenceWriter, ValidatePaths, WithContext, WriteFileZipStdout, WriteRecord,
         WriteRecordCompatibleItem, WriteRecords, is_gz,
     },
@@ -357,7 +357,7 @@ fn get_paired_seq_count(io_args: &IOArgs) -> std::io::Result<Option<usize>> {
 /// context.
 struct Reader {
     path: PathBuf,
-    iter: WithContext<FastXReader<ReadFileZipInThread>>,
+    iter: WithContext<FastXReader<ReadFileZip<GzipReaderInThread>>>,
 }
 
 /// The IO arguments used by sampler, including up to two readers and writers.

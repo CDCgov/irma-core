@@ -107,7 +107,12 @@ impl Read for GzipReaderInThread {
 
 define_whichever! {
     // TODO: Implement reading from stdin for select processes
-    /// An enum for the input types [`File`] and [`Stdin`].
+    /// An enum allowing reading from either a [`File`] or [`Stdin`].
+    ///
+    /// To construct this, use [`open`] or [`InputOptions`].
+    ///
+    /// [`open`]: ReadFileStdin::open
+    /// [`InputOptions`]: super::InputOptions
     pub enum ReadFileStdin {
         /// A regular uncompressed file.
         File(File),
@@ -135,32 +140,36 @@ impl ReadFileStdin {
 }
 
 define_whichever! {
-   /// An enum for the different input types [`File`] and a gzip compressed
-   /// file.
+   /// An enum allowing reading from either an uncompressed [`File`] or a
+   /// gzip-compressed file.
    ///
    /// For the [`Zipped`] variant, this will perform all unzipping lazily via an
-   /// iterator. To instead perform unzipping eagerly on a separate thread, use
-   /// [`ReadFileZipPipe`].
+   /// iterator if `MultiGzDecoder<File>` is used for the generic. To instead
+   /// perform unzipping eagerly on a separate thread, call
+   /// [`ReadFileZip::decode_in_thread`], which uses [`GzipReaderInThread`].
    ///
-   /// To construct this, use [`from_filename`]. The [`Zipped`] variant is
-   /// chosen if the file has extension `gz`.
+   /// To construct this, use [`open`] or [`InputOptions`]. The [`Zipped`]
+   /// variant is chosen if the file has extension `gz`.
    ///
-   /// [`from_filename`]: FromFilename::from_filename
+   /// [`open`]: ReadFileZip::open
    /// [`Zipped`]: ReadFileZip::Zipped
-    pub enum ReadFileZip {
+   /// [`InputOptions`]: super::InputOptions
+    pub enum ReadFileZip<Z = MultiGzDecoder<File>> {
         /// A regular uncompressed file.
         File(File),
-        /// A gzip compressed file, using lazy decoding.
-        Zipped(MultiGzDecoder<File>),
+        /// A gzip-compressed file, using a generic decoder which is either
+        /// `MultiGzDecoder<File>` (lazy decoding) or [`GzipReaderInThread`]
+        /// (eager decoding).
+        Zipped(Z),
     }
 
-    impl Read for ReadFileZip {}
+    impl<Z: Read> Read for ReadFileZip<Z> {}
 }
 
 impl ReadFileZip {
     /// Opens a [`ReadFileZip`] from a path.
     ///
-    /// The file is determined to be zipped if it ends in `.gz`.
+    /// The file is determined to be zipped if it ends with a `.gz` extension.
     ///
     /// ## Errors
     ///
@@ -174,49 +183,93 @@ impl ReadFileZip {
             Ok(Self::File(file))
         }
     }
-}
 
-define_whichever! {
-    /// An enum for the different input types [`File`] and a gzip compressed
-    /// file, using a separate thread for decoding.
-    ///
-    /// For the [`Zipped`] variant, this will perform all unzipping eagerly on a
-    /// separate thread. See [`GzipReaderInThread`] for more details. To instead
-    /// perform unzipping lazily on the same thread (e.g., if the entire file
-    /// will not be read, or the results will be slurped into memory), use
-    /// [`ReadFileZip`].
-    ///
-    /// To construct this, use [`from_filename`]. The [`Zipped`] variant is
-    /// chosen if the file has extension `gz`.
-    ///
-    /// [`from_filename`]: FromFilename::from_filename
-    /// [`Zipped`]: ReadFileZip::Zipped
-    pub enum ReadFileZipInThread {
-        /// A regular uncompressed file.
-        File(File),
-        /// A gzip compressed file, using eager decoding on a separate thread.
-        Zipped(GzipReaderInThread),
-    }
-
-    impl Read for ReadFileZipInThread {}
-}
-
-impl ReadFileZipInThread {
-    /// Opens a [`ReadFileZipInThread`] from a path.
-    ///
-    /// The file is determined to be zipped if it ends in `.gz`.
+    /// Spawns a thread to eagerly decode the zipped file and send results via a
+    /// channel (using [`GzipReaderInThread`]).
     ///
     /// ## Errors
     ///
-    /// Any IO errors when opening the file or forming the pipe are propagated.
-    pub fn open(path: impl AsRef<Path>) -> std::io::Result<Self> {
+    /// Any IO errors occurring when forming the pipe for the [`Zipped`] variant
+    /// are propagated with context.
+    ///
+    /// [`Zipped`]: ReadFileZip::Zipped
+    pub fn decode_in_thread(self) -> std::io::Result<ReadFileZip<GzipReaderInThread>> {
+        let reader = match self {
+            ReadFileZip::File(file) => ReadFileZip::File(file),
+            ReadFileZip::Zipped(decoder) => ReadFileZip::Zipped(GzipReaderInThread::from_decoder(decoder)?),
+        };
+
+        Ok(reader)
+    }
+}
+
+define_whichever! {
+   /// An enum allowing reading from an uncompressed [`File`], a gzip-compressed
+   /// file, or [`Stdin`].
+   ///
+   /// For the [`Zipped`] variant, this will perform all unzipping lazily via an
+   /// iterator if `MultiGzDecoder<File>` is used for the generic. To instead
+   /// perform unzipping eagerly on a separate thread, call
+   /// [`ReadFileZipStdin::decode_in_thread`], which uses
+   /// [`GzipReaderInThread`].
+   ///
+   /// To construct this, use [`open`] or [`InputOptions`]. The [`Zipped`]
+   /// variant is chosen if the file has extension `gz`.
+   ///
+   /// [`open`]: ReadFileZipStdin::open
+   /// [`Zipped`]: ReadFileZipStdin::Zipped
+   /// [`InputOptions`]: super::InputOptions
+    pub enum ReadFileZipStdin<Z = MultiGzDecoder<File>> {
+        /// A regular uncompressed file.
+        File(File),
+        /// A gzip-compressed file, using a generic decoder which is either
+        /// `MultiGzDecoder<File>` (lazy decoding) or [`GzipReaderInThread`]
+        /// (eager decoding).
+        Zipped(Z),
+        /// The standard input stream.
+        Stdin(Stdin),
+    }
+
+    impl<Z: Read> Read for ReadFileZipStdin<Z> {}
+}
+
+impl ReadFileZipStdin {
+    /// Opens a [`ReadFileZipStdin`] from an optional path.
+    ///
+    /// The file is determined to be zipped if it ends with a `.gz` extension.
+    ///
+    /// ## Errors
+    ///
+    /// Any IO errors when opening the file are propagated.
+    pub fn open(path: Option<impl AsRef<Path>>) -> std::io::Result<Self> {
+        let Some(path) = path else { return Ok(Self::Stdin(stdin())) };
+
         let file = File::open(&path)?;
 
-        if is_gz(&path) {
-            Ok(ReadFileZipInThread::Zipped(GzipReaderInThread::from_readable(file)?))
+        if is_gz(path) {
+            Ok(Self::Zipped(MultiGzDecoder::new(file)))
         } else {
-            Ok(ReadFileZipInThread::File(file))
+            Ok(Self::File(file))
         }
+    }
+
+    /// Spawns a thread to eagerly decode the zipped file and send results via a
+    /// channel (using [`GzipReaderInThread`]).
+    ///
+    /// ## Errors
+    ///
+    /// Any IO errors occurring when forming the pipe for the [`Zipped`] variant
+    /// are propagated with context.
+    ///
+    /// [`Zipped`]: ReadFileZipStdin::Zipped
+    pub fn decode_in_thread(self) -> std::io::Result<ReadFileZipStdin<GzipReaderInThread>> {
+        let reader = match self {
+            ReadFileZipStdin::File(file) => ReadFileZipStdin::File(file),
+            ReadFileZipStdin::Zipped(decoder) => ReadFileZipStdin::Zipped(GzipReaderInThread::from_decoder(decoder)?),
+            ReadFileZipStdin::Stdin(stdin) => ReadFileZipStdin::Stdin(stdin),
+        };
+
+        Ok(reader)
     }
 }
 
