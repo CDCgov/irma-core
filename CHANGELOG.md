@@ -12,6 +12,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - Added `InterleaveOrContinue` iterator (similar to `Itertools::interleave`)
 - Added `ReadFileZipStdin` as a reader, and allow it to be created with
   `InputOptions`
+- Added `FastXReader::from_bufreader`
 
 ### Changed
 

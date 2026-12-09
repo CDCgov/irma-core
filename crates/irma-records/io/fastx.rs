@@ -1,7 +1,7 @@
 use std::{
     fmt::{Display, Write},
     fs::File,
-    io::{BufRead, ErrorKind, Read},
+    io::{BufRead, BufReader, ErrorKind, Read},
     path::Path,
 };
 use zoe::{
@@ -62,10 +62,19 @@ impl<R: std::io::Read> FastXReader<R> {
     ///
     /// Will return `Err` if an IO error occurs, or if the file does not contain
     /// `@` or `>` as its first non-whitespace character.
-    pub fn from_readable(inner: R) -> std::io::Result<Self> {
-        let mut buffer = std::io::BufReader::new(inner);
+    pub fn from_readable(read: R) -> std::io::Result<Self> {
+        FastXReader::from_bufreader(BufReader::new(read))
+    }
+
+    /// Creates an iterator over FASTA or FASTQ data from a [`BufReader`].
+    ///
+    /// ## Errors
+    ///
+    /// Will return `Err` if the input data is empty, an IO error occurs, or the
+    /// first non-whitespace character is invalid.
+    pub fn from_bufreader(mut reader: BufReader<R>) -> std::io::Result<Self> {
         let start = loop {
-            let start_buffer = buffer.fill_buf()?;
+            let start_buffer = reader.fill_buf()?;
             if start_buffer.is_empty() {
                 break None;
             }
@@ -74,12 +83,12 @@ impl<R: std::io::Read> FastXReader<R> {
                 break start;
             }
             let length = start_buffer.len();
-            buffer.consume(length);
+            reader.consume(length);
         };
 
         match start {
-            Some(b'>') => Ok(FastXReader::Fasta(FastaReader::from_bufreader(buffer)?)),
-            Some(b'@') => Ok(FastXReader::Fastq(FastQReader::from_bufreader(buffer)?)),
+            Some(b'>') => Ok(FastXReader::Fasta(FastaReader::from_bufreader(reader)?)),
+            Some(b'@') => Ok(FastXReader::Fastq(FastQReader::from_bufreader(reader)?)),
             Some(other) => Err(std::io::Error::new(
                 ErrorKind::InvalidData,
                 format!("File started with invalid character: {}", *other as char),
