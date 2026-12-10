@@ -153,10 +153,14 @@ impl FastX {
     /// A helper function for mapping a result of [`FastQ`] or [`Fasta`] to a
     /// result of [`FastX`].
     #[inline]
-    fn map_result<T>(result: std::io::Result<T>) -> std::io::Result<Self>
+    fn map_result<T, E>(result: Result<T, E>) -> std::io::Result<Self>
     where
-        FastX: From<T>, {
-        result.map(|record| record.into())
+        T: Into<FastX>,
+        E: Into<std::io::Error>, {
+        match result {
+            Ok(record) => Ok(record.into()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     /// Returns the type of record that the [`FastX`] is holding.
