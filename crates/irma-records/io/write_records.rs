@@ -3,10 +3,11 @@
 //! single output file or paired output files.
 //!
 //! The core building block is [`WriteRecord`], which enables writing many
-//! different types, such as [`FastQ`], [`Fasta`], [`FastX`], the corresponding
-//! view types, two-tuples of these, length-two arrays of these, and results of
-//! these. The trait is generic over `W`, which can be a single end writer
-//! (implementing [`Write`]) or a paired end writer ([`PairedWriters`]).
+//! different types, such as [`FastQ`], [`Fasta`], [`FastX`], [`SamData`], the
+//! corresponding view types, two-tuples of these, length-two arrays of these,
+//! and results of these. The trait is generic over `W`, which can be a single
+//! end writer (implementing [`Write`]) or a paired end writer
+//! ([`PairedWriters`]).
 //!
 //! For single output files, the reads in tuples and arrays are interleaved. For
 //! paired output files, only the tuple/array values are permitted; the first
@@ -53,6 +54,7 @@ use std::io::Write;
 use zoe::{
     data::{
         fasta::{Fasta, FastaView, FastaViewMut},
+        sam::{SamData, SamDataView},
         views::{AssocViewMutType, AssocViewType},
     },
     prelude::{FastQ, FastQView, FastQViewMut},
@@ -70,12 +72,12 @@ pub trait WriteRecord<W> {
     /// - [`PairedWriters`], which represents writing to two output files
     ///   (paired end reads)
     ///
-    /// This function is available for [`FastQ`], [`Fasta`], [`FastX`] the
-    /// corresponding view types, two-tuples of these, length-two arrays of
-    /// these, and results of these. For single end reads, the reads in tuples
-    /// and arrays are interleaved. For paired end reads, the first is written
-    /// to the first file, and the second is written to the second file. Any
-    /// errors in the inputs are propagated.
+    /// This function is available for [`FastQ`], [`Fasta`], [`FastX`],
+    /// [`SamData`], the corresponding view types, two-tuples of these,
+    /// length-two arrays of these, and results of these. For single end reads,
+    /// the reads in tuples and arrays are interleaved. For paired end reads,
+    /// the first is written to the first file, and the second is written to the
+    /// second file. Any errors in the inputs are propagated.
     ///
     /// `W` being [`RecordWriters`] is not supported. [`RecordWriters`] is an
     /// enum holding either a single writer or a pair of writers, and hence each
@@ -168,6 +170,22 @@ where
     #[inline]
     fn write_record(self, writer: &mut W) -> std::io::Result<()> {
         write!(writer, "{self}")
+    }
+}
+
+impl<W: Write> WriteRecord<W> for SamData {
+    /// Writes a [`SamData`] record to a single writer.
+    #[inline]
+    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
+        writeln!(writer, "{self}")
+    }
+}
+
+impl<W: Write> WriteRecord<W> for SamDataView<'_> {
+    /// Writes a [`SamDataView`] record to a single writer.
+    #[inline]
+    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
+        writeln!(writer, "{self}")
     }
 }
 
@@ -288,6 +306,32 @@ where
     #[inline]
     fn write_record(self, writer: &mut W) -> std::io::Result<()> {
         write!(writer, "{}", self?)
+    }
+}
+
+impl<W, E> WriteRecord<W> for Result<SamData, E>
+where
+    W: Write,
+    std::io::Error: From<E>,
+{
+    /// Writes a [`SamData`] record to a single writer, propagating an error if
+    /// present.
+    #[inline]
+    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
+        writeln!(writer, "{}", self?)
+    }
+}
+
+impl<W, E> WriteRecord<W> for Result<SamDataView<'_>, E>
+where
+    W: Write,
+    std::io::Error: From<E>,
+{
+    /// Writes a [`SamDataView`] record to a single writer, propagating an error
+    /// if present.
+    #[inline]
+    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
+        writeln!(writer, "{}", self?)
     }
 }
 
