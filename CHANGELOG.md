@@ -14,6 +14,8 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
   `InputOptions`
 - Added `FastXReader::from_bufreader`
 - Added implementations of `WriteRecord` for `SamData` and `SamDataView`
+- Added `as_ref` and `as_mut` methods to `WithContext`, supporting `map_inner`
+  on references rather than just owned inner types
 
 ### Changed
 

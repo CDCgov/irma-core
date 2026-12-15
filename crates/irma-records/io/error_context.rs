@@ -10,15 +10,22 @@ use zoe::data::{
     fastq::FastQReader,
 };
 
-/// A wrapper around a struct with fallible methods/traits, which adds context to
-/// those errors. For example, this could wrap a fallible iterator, writer, or
-/// reader.
+/// A wrapper around a struct with fallible methods/traits, which adds context
+/// to those errors. For example, this could wrap a fallible iterator, writer,
+/// or reader.
+///
+/// ## Parameters
+///
+/// - `T`: The wrapped type, typically an iterator, writer, or reader.
+/// - `C`: The type for the context held, by default a [`String`] except in
+///   [`WithContext::as_ref`] and [`WithContext::as_mut`] which hold a `&str` to
+///   avoid cloning.
 #[derive(Clone, Eq, PartialEq, Hash, Debug)]
-pub struct WithContext<T> {
+pub struct WithContext<T, C = String> {
     /// The inner type with fallible operations.
     inner:       T,
     /// The context to add for any errors.
-    description: String,
+    description: C,
 }
 
 impl<T> WithContext<T> {
@@ -35,19 +42,67 @@ impl<T> WithContext<T> {
         }
     }
 
-    /// Runs a custom fallible function on the inner struct, with context added
-    /// if it fails.
+    /// Returns a [`WithContext`] containing an immutable reference to the inner
+    /// type.
     ///
-    /// Many traits such as [`Iterator`], [`Write`], and [`Read`] are exposed on
-    /// [`WithContext`], but for custom methods, this can be used.
-    pub fn run_with_context<F, R>(&mut self, f: F) -> std::io::Result<R>
-    where
-        F: FnOnce(&mut T) -> std::io::Result<R>, {
-        Ok(f(&mut self.inner).with_context(&self.description)?)
+    /// See [`WithContext::as_mut`] for an example with a mutable reference.
+    pub fn as_ref(&self) -> WithContext<&T, &str> {
+        WithContext {
+            inner:       &self.inner,
+            description: &self.description,
+        }
     }
 
+    /// Returns a [`WithContext`] containing a mutable reference to the inner
+    /// type.
+    ///
+    /// This is useful when [`map_inner`] must be called, but only a mutable
+    /// reference should be mapped, not the owned type.
+    ///
+    /// ## Example
+    ///
+    /// ```
+    /// # use irma_records::io::WithContext;
+    /// let iterator = [
+    ///     Ok("Header 1"),
+    ///     Ok("Header 2"),
+    ///     Ok("Body 1"),
+    ///     Ok("Body 2"),
+    ///     Err(std::io::Error::other("Invalid record")),
+    /// ]
+    /// .into_iter();
+    ///
+    /// let mut iter_with_context = WithContext::new(iterator, "Failed to parse file");
+    ///
+    /// let header_lines = iter_with_context.as_mut().map_inner(|iter| iter.take(2));
+    ///
+    /// for header in header_lines {
+    ///     // Do logic
+    /// }
+    ///
+    /// for body in iter_with_context {
+    ///     // Do logic
+    /// }
+    /// ```
+    ///
+    /// [`map_inner`]: WithContext::map_inner
+    pub fn as_mut(&mut self) -> WithContext<&mut T, &str> {
+        WithContext {
+            inner:       &mut self.inner,
+            description: &self.description,
+        }
+    }
+}
+
+impl<T, C> WithContext<T, C> {
     /// Maps the inner struct while retaining the same error context.
-    pub fn map_inner<U, F>(self, f: F) -> WithContext<U>
+    ///
+    /// If a reference or mutable reference should be mapped, first call
+    /// [`as_ref`] or [`as_mut`].
+    ///
+    /// [`as_ref`]: WithContext::as_ref
+    /// [`as_mut`]: WithContext::as_mut
+    pub fn map_inner<U, F>(self, f: F) -> WithContext<U, C>
     where
         F: FnOnce(T) -> U, {
         WithContext {
@@ -57,15 +112,29 @@ impl<T> WithContext<T> {
     }
 }
 
-impl<I, V, E> Iterator for WithContext<I>
+impl<T, C: AsRef<str>> WithContext<T, C> {
+    /// Runs a custom fallible function on the inner struct, with context added
+    /// if it fails.
+    ///
+    /// Many traits such as [`Iterator`], [`Write`], and [`Read`] are exposed on
+    /// [`WithContext`], but for custom methods, this can be used.
+    pub fn run_with_context<F, R>(&mut self, f: F) -> std::io::Result<R>
+    where
+        F: FnOnce(&mut T) -> std::io::Result<R>, {
+        Ok(f(&mut self.inner).with_context(self.description.as_ref())?)
+    }
+}
+
+impl<I, C, V, E> Iterator for WithContext<I, C>
 where
     I: Iterator<Item = Result<V, E>>,
+    C: AsRef<str>,
     E: WithErrorContext,
 {
     type Item = std::io::Result<V>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.inner.next().map(|val| Ok(val.with_context(&self.description)?))
+        self.inner.next().map(|val| Ok(val.with_context(self.description.as_ref())?))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -81,11 +150,11 @@ where
     fn last(self) -> Option<Self::Item>
     where
         Self: Sized, {
-        self.inner.last().map(|val| Ok(val.with_context(&self.description)?))
+        self.inner.last().map(|val| Ok(val.with_context(self.description.as_ref())?))
     }
 
     fn nth(&mut self, n: usize) -> Option<Self::Item> {
-        self.inner.nth(n).map(|val| Ok(val.with_context(&self.description)?))
+        self.inner.nth(n).map(|val| Ok(val.with_context(self.description.as_ref())?))
     }
 
     fn try_fold<B, F, R>(&mut self, init: B, mut f: F) -> R
@@ -94,7 +163,7 @@ where
         F: FnMut(B, Self::Item) -> R,
         R: std::ops::Try<Output = B>, {
         self.inner.try_fold(init, |accum, val| {
-            f(accum, val.with_context(&self.description).map_err(Into::into))
+            f(accum, val.with_context(self.description.as_ref()).map_err(Into::into))
         })
     }
 
@@ -103,15 +172,12 @@ where
         Self: Sized,
         F: FnMut(B, Self::Item) -> B, {
         self.inner.fold(init, |accum, val| {
-            f(accum, val.with_context(&self.description).map_err(Into::into))
+            f(accum, val.with_context(self.description.as_ref()).map_err(Into::into))
         })
     }
 }
 
-impl<W> Write for WithContext<W>
-where
-    W: Write,
-{
+impl<W: Write, C: AsRef<str>> Write for WithContext<W, C> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.run_with_context(|writer| writer.write(buf))
     }
@@ -133,44 +199,41 @@ where
     }
 }
 
-impl<W: Finish> Finish for WithContext<W> {
+impl<W: Finish, C: AsRef<str>> Finish for WithContext<W, C> {
     fn finish(self) -> std::io::Result<()> {
-        self.inner.finish().with_context(self.description)?;
+        // Cannot use run_with_context since self is consumed
+        self.inner.finish().with_context(self.description.as_ref())?;
         Ok(())
     }
 }
 
-impl<R> Read for WithContext<R>
-where
-    R: Read,
-{
+impl<R: Read, C: AsRef<str>> Read for WithContext<R, C> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        Ok(self.inner.read(buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read(buf))
     }
 
     fn read_vectored(&mut self, bufs: &mut [std::io::IoSliceMut<'_>]) -> std::io::Result<usize> {
-        Ok(self.inner.read_vectored(bufs).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_vectored(bufs))
     }
 
     fn read_to_end(&mut self, buf: &mut Vec<u8>) -> std::io::Result<usize> {
-        Ok(self.inner.read_to_end(buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_to_end(buf))
     }
 
     fn read_to_string(&mut self, buf: &mut String) -> std::io::Result<usize> {
-        Ok(self.inner.read_to_string(buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_to_string(buf))
     }
 
     fn read_exact(&mut self, buf: &mut [u8]) -> std::io::Result<()> {
-        Ok(self.inner.read_exact(buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_exact(buf))
     }
 }
 
-impl<R> BufRead for WithContext<R>
-where
-    R: BufRead,
-{
+impl<R: BufRead, C: AsRef<str>> BufRead for WithContext<R, C> {
     fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-        Ok(self.inner.fill_buf().with_context(&self.description)?)
+        // Cannot use run_with_context because lifetime of output must be tied
+        // to lifetime of input
+        Ok(self.inner.fill_buf().with_context(self.description.as_ref())?)
     }
 
     fn consume(&mut self, amount: usize) {
@@ -178,15 +241,15 @@ where
     }
 
     fn read_until(&mut self, byte: u8, buf: &mut Vec<u8>) -> std::io::Result<usize> {
-        Ok(self.inner.read_until(byte, buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_until(byte, buf))
     }
 
     fn skip_until(&mut self, byte: u8) -> std::io::Result<usize> {
-        Ok(self.inner.skip_until(byte).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.skip_until(byte))
     }
 
     fn read_line(&mut self, buf: &mut String) -> std::io::Result<usize> {
-        Ok(self.inner.read_line(buf).with_context(&self.description)?)
+        self.run_with_context(|inner| inner.read_line(buf))
     }
 }
 
