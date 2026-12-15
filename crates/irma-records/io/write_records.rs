@@ -189,149 +189,15 @@ impl<W: Write> WriteRecord<W> for SamDataView<'_> {
     }
 }
 
-impl<W, E> WriteRecord<W> for Result<FastQ, E>
+impl<W, T, E> WriteRecord<W> for Result<T, E>
 where
-    W: Write,
+    T: WriteRecord<W>,
     std::io::Error: From<E>,
 {
-    /// Writes a [`FastQ`] record to a single writer, propagating an error if
-    /// present.
+    /// Writes a result to a single writer, propagating an error if present.
     #[inline]
     fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<FastQView<'_>, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastQView`] record to a single writer, propagating an error
-    /// if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<FastQViewMut<'_>, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastQViewMut`] record to a single writer, propagating an
-    /// error if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, S, E> WriteRecord<W> for Result<Fasta<S>, E>
-where
-    W: Write,
-    S: AsRef<[u8]>,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`Fasta`] record to a single writer, propagating an error if
-    /// present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, S, E> WriteRecord<W> for Result<FastaView<'_, S>, E>
-where
-    W: Write,
-    S: for<'a> AssocViewType<View<'a>: AsRef<[u8]>>,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastaView`] record to a single writer, propagating an error
-    /// if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, S, E> WriteRecord<W> for Result<FastaViewMut<'_, S>, E>
-where
-    W: Write,
-    S: for<'a> AssocViewMutType<ViewMut<'a>: AsRef<[u8]>>,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastaViewMut`] record to a single writer, propagating an
-    /// error if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<FastX, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastX`] record to a single writer, propagating an error if
-    /// present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<FastXView<'_>, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastXView`] record to a single writer, propagating an error
-    /// if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<FastXViewMut<'_>, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`FastXViewMut`] record to a single writer, propagating an
-    /// error if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        write!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<SamData, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`SamData`] record to a single writer, propagating an error if
-    /// present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        writeln!(writer, "{}", self?)
-    }
-}
-
-impl<W, E> WriteRecord<W> for Result<SamDataView<'_>, E>
-where
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a [`SamDataView`] record to a single writer, propagating an error
-    /// if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        writeln!(writer, "{}", self?)
+        self?.write_record(writer)
     }
 }
 
@@ -367,40 +233,6 @@ where
     }
 }
 
-impl<A, B, W, E> WriteRecord<W> for Result<(A, B), E>
-where
-    A: WriteRecord<W>,
-    B: WriteRecord<W>,
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a tuple of two individual records to a single writer,
-    /// interleaving them and propagating an error if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        let (read1, read2) = self?;
-        read1.write_record(writer)?;
-        read2.write_record(writer)
-    }
-}
-
-impl<A, B, W, E> WriteRecord<PairedWriters<W>> for Result<(A, B), E>
-where
-    A: WriteRecord<W>,
-    B: WriteRecord<W>,
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes a tuple of two individual records to a pair of writers in a
-    /// [`PairedWriters`] struct, propagating an error if present.
-    #[inline]
-    fn write_record(self, writer: &mut PairedWriters<W>) -> std::io::Result<()> {
-        let (read1, read2) = self?;
-        read1.write_record(&mut writer.writer1)?;
-        read2.write_record(&mut writer.writer2)
-    }
-}
-
 impl<A, W> WriteRecord<W> for [A; 2]
 where
     A: WriteRecord<W>,
@@ -426,38 +258,6 @@ where
     #[inline]
     fn write_record(self, writer: &mut PairedWriters<W>) -> std::io::Result<()> {
         let [read1, read2] = self;
-        read1.write_record(&mut writer.writer1)?;
-        read2.write_record(&mut writer.writer2)
-    }
-}
-
-impl<A, W, E> WriteRecord<W> for Result<[A; 2], E>
-where
-    A: WriteRecord<W>,
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes an array of two individual records to a single writer,
-    /// interleaving them and propagating an error if present.
-    #[inline]
-    fn write_record(self, writer: &mut W) -> std::io::Result<()> {
-        let [read1, read2] = self?;
-        read1.write_record(writer)?;
-        read2.write_record(writer)
-    }
-}
-
-impl<A, W, E> WriteRecord<PairedWriters<W>> for Result<[A; 2], E>
-where
-    A: WriteRecord<W>,
-    W: Write,
-    std::io::Error: From<E>,
-{
-    /// Writes an array of two individual records to a pair of writers in a
-    /// [`PairedWriters`] struct, propagating an error if present.
-    #[inline]
-    fn write_record(self, writer: &mut PairedWriters<W>) -> std::io::Result<()> {
-        let [read1, read2] = self?;
         read1.write_record(&mut writer.writer1)?;
         read2.write_record(&mut writer.writer2)
     }

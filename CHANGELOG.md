@@ -20,6 +20,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - `ReadFileZip` and `ReadFileZipInThread` have been combined into a single type
   with a generic controlling how zipped decoding occurs
 - `preprocess` now automatically changes `--min-length 0` to `--min-length 1`
+- `WriteRecord` now has a blanket implementation on `Result`
 
 ### Fixed
 

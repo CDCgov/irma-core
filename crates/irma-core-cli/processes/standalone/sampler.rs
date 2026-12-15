@@ -191,8 +191,7 @@ fn sample_single_input<R1, A>(
 ) -> std::io::Result<(usize, usize)>
 where
     R1: Iterator<Item = std::io::Result<A>>,
-    A: HeaderReadable + WriteRecord<WriteFileZipStdout> + Debug + Sync + Send + 'static,
-    std::io::Result<A>: WriteRecord<WriteFileZipStdout>, {
+    A: HeaderReadable + WriteRecord<WriteFileZipStdout> + Debug + Sync + Send + 'static, {
     match writer {
         RecordWriters::SingleEnd(writer) => sample_and_write_results(reader, writer, target, seq_count, rng),
         RecordWriters::PairedEnd(writer) => {
