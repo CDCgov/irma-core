@@ -21,7 +21,7 @@ use std::{
     collections::HashMap,
     fs::File,
     io::{BufWriter, prelude::*},
-    num::NonZeroUsize,
+    num::{IntErrorKind, NonZeroUsize},
     path::PathBuf,
 };
 use zoe::prelude::*;
@@ -56,7 +56,7 @@ pub struct PreprocessArgs {
     /// Interprets the threshold (-T) as the median, not the geometric mean.
     use_median: bool,
 
-    #[arg(short = 'n', long, default_value = "1")]
+    #[arg(short = 'n', long, default_value = "1", value_parser = parse_min_length)]
     /// Minimum length of sequence read data, filtered otherwise.
     min_length: NonZeroUsize,
 
@@ -515,4 +515,16 @@ fn preprocess_pair(
     };
     fix_and_store(r1_trimmed, ReadSide::R1, deflated);
     fix_and_store(r2_trimmed, ReadSide::R2, deflated);
+}
+
+/// Parses the `--min-length` argument for preprocess, automatically changing 0
+/// to 1.
+fn parse_min_length(val: &str) -> Result<NonZeroUsize, String> {
+    match val.parse() {
+        Ok(val) => Ok(val),
+        Err(err) => match err.kind() {
+            IntErrorKind::Zero => Ok(NonZeroUsize::MIN),
+            _ => Err(err.to_string()),
+        },
+    }
 }

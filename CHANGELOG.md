@@ -17,6 +17,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 
 - `ReadFileZip` and `ReadFileZipInThread` have been combined into a single type
   with a generic controlling how zipped decoding occurs
+- `preprocess` now automatically changes `--min-length 0` to `--min-length 1`
 
 ### Fixed
 
@@ -26,6 +27,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
   controlling checking has been removed, `ZipPairedReadsError` is renamed to
   `ZipReadsError`, and `ZipPairedReadsExt` is renamed to `ZipReadsExt` and no
   longer has the unchecked method
+- Improved the error message for `--min-length 0` in `trimmer`
 
 ### Removed
 

@@ -13,7 +13,11 @@ use irma_records::{
     },
     paired::{DeinterleavedPairedReadsExt, InterleaveOrContinueExt, ZipReadsExt},
 };
-use std::{io::Write, num::NonZeroUsize, path::PathBuf};
+use std::{
+    io::Write,
+    num::{IntErrorKind, NonZeroUsize},
+    path::PathBuf,
+};
 use zoe::prelude::*;
 
 #[derive(Args, Debug)]
@@ -39,7 +43,7 @@ pub struct TrimmerArgs {
     /// clipping if not provided
     mask: bool,
 
-    #[arg(short = 'n', long, default_value = "1")]
+    #[arg(short = 'n', long, default_value = "1", value_parser = parse_min_length)]
     /// Minimum sequence length required after trimming. Shorter sequences are
     /// filtered from output.
     min_length: NonZeroUsize,
@@ -705,4 +709,18 @@ fn write_length_counts(lengths: &LengthCounts, path: PathBuf) -> std::io::Result
         }
     }
     writer.flush()
+}
+
+/// Parses the `--min-length` argument for trimmer, providing a helpful error
+/// message when 0 is provided.
+fn parse_min_length(val: &str) -> Result<NonZeroUsize, String> {
+    match val.parse() {
+        Ok(val) => Ok(val),
+        Err(err) => match err.kind() {
+            IntErrorKind::Zero => Err(String::from(
+                "minimum length of 0 can cause malformed FASTQ records with empty sequences (expected ≥1)",
+            )),
+            _ => Err(err.to_string()),
+        },
+    }
 }
