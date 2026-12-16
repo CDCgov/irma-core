@@ -5,10 +5,12 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 [Semantic Versioning]. For IRMA vs IRMA-core compatibility, please see the
 [version matrix](VERSION_MATRIX.md).
 
-## [0.12.2-dev] - TBD
+## [0.13.0-dev] - TBD
 
 ### Added
 
+- Added standalone `read-stats` subprocess for computing basic statistics about
+  FASTQ reads
 - Added `InterleaveOrContinue` iterator (similar to `Itertools::interleave`)
 - Added `ReadFileZipStdin` as a reader, and allow it to be created with
   `InputOptions`
@@ -406,7 +408,7 @@ randomly downsampling FastQ or FASTA files. Deinterleaving is also supported.
 - **Added**: custom inexact matching algorithm from [Zoe]
 
 <!-- Versions -->
-[0.12.2-dev]: https://github.com/CDCgov/irma-core/compare/v0.12.1...main
+[0.13.0-dev]: https://github.com/CDCgov/irma-core/compare/v0.12.1...main
 [0.12.1]: https://github.com/CDCgov/irma-core/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/CDCgov/irma-core/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/CDCgov/irma-core/compare/v0.10.1...v0.11.0

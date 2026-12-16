@@ -79,7 +79,7 @@ pub fn trim_read<'a>(
 pub struct LengthCounts(Vec<u32>);
 
 impl LengthCounts {
-    pub fn iter(&self) -> impl Iterator<Item = &u32> {
+    pub fn iter(&self) -> std::slice::Iter<'_, u32> {
         self.0.iter()
     }
 }
@@ -117,6 +117,22 @@ impl Add for LengthCounts {
         }
 
         longer
+    }
+}
+
+impl Add<&LengthCounts> for LengthCounts {
+    type Output = Self;
+
+    fn add(mut self, other: &Self) -> Self::Output {
+        if other.0.len() > self.0.len() {
+            self.0.resize(other.0.len(), 0);
+        }
+
+        for (total, count) in self.0.iter_mut().zip(&other.0) {
+            *total += *count;
+        }
+
+        self
     }
 }
 
@@ -176,5 +192,9 @@ mod test {
             (LengthCounts(vec![3, 4, 5, 6]) + LengthCounts(vec![3, 4, 5, 6])).0,
             vec![6, 8, 10, 12],
         );
+
+        let other = LengthCounts(vec![3, 4, 5, 6]);
+        assert_eq!((LengthCounts(vec![1, 2]) + &other).0, vec![4, 6, 5, 6]);
+        assert_eq!(other.0, vec![3, 4, 5, 6]);
     }
 }

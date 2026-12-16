@@ -3,7 +3,16 @@
 #![feature(portable_simd)]
 
 use crate::processes::{
-    aligner::*, merge_sam_pairs::*, num_procs::*, phase::*, preprocess::*, sampler::*, trimmer::*, xflate::*, xleave::*,
+    aligner::*,
+    merge_sam_pairs::*,
+    num_procs::*,
+    phase::*,
+    preprocess::*,
+    read_stats::{ReadStatArgs, read_stat_process},
+    sampler::*,
+    trimmer::*,
+    xflate::*,
+    xleave::*,
 };
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use zoe::data::err::{ErrorWithContext, ResultWithErrorContext};
@@ -50,6 +59,8 @@ enum Commands {
     Xleave(XleaveArgs),
     /// Performs sequence alignment.
     Aligner(AlignerArgs),
+    /// Read FASTQ files and return statistics about the reads.
+    ReadStats(ReadStatArgs),
 }
 
 fn main() -> Result<(), ErrorWithContext> {
@@ -68,6 +79,7 @@ fn main() -> Result<(), ErrorWithContext> {
         Commands::Xleave(cmd_args) => xleave_process(cmd_args),
         Commands::Aligner(cmd_args) => aligner_process(cmd_args),
         Commands::Phase(cmd_args) => phase_process(cmd_args),
+        Commands::ReadStats(cmd_args) => read_stat_process(cmd_args),
     };
 
     res.with_context(format!("Error in subcommand '{command_name}'"))
