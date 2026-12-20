@@ -275,9 +275,9 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "log"
@@ -500,14 +500,14 @@ dependencies = [
 
 [[package]]
 name = "zlib-rs"
-version = "0.6.9"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac"
+checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 
 [[package]]
 name = "zoe"
 version = "0.0.38-dev"
-source = "git+https://github.com/CDCgov/zoe.git#8f1443afbf5df4aabd0e24e37458c580ed8b301b"
+source = "git+https://github.com/CDCgov/zoe.git#2c0d6abf24faf443d7eec07a16cbd97c2f875eac"
 dependencies = [
  "multiversion",
  "rand",

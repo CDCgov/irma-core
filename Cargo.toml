@@ -21,6 +21,7 @@ readme = "README.md"
 zoe = { git = "https://github.com/CDCgov/zoe.git", default-features = false, features = [
     "multiversion",
     "rand",
+    "dev-sam-reader-stages"
 ] }
 foldhash = "0.2"
 flate2 = "1"

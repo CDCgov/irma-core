@@ -1,13 +1,14 @@
 use crate::io::{FastXReader, FastXType, Finish};
 use std::{
     fmt::Display,
-    io::{BufRead, Read, Write},
+    io::{BufRead, BufReader, BufWriter, Read, Seek, Write},
     path::Path,
 };
 use zoe::data::{
     err::{ResultWithErrorContext, WithErrorContext},
     fasta::FastaReader,
     fastq::FastQReader,
+    sam::{ParseSamFields, SamDataReader, SamHeaderReader, SamReader},
 };
 
 /// A wrapper around a struct with fallible methods/traits, which adds context
@@ -410,5 +411,60 @@ impl<R: Read, C: Into<String>> WithContext<FastXReader<R>, C> {
             FastXReader::Fastq(inner) => DispatchFastX::Fastq(inner.with_context(description)),
             FastXReader::Fasta(inner) => DispatchFastX::Fasta(inner.with_context(description)),
         }
+    }
+}
+
+impl<R, C> WithContext<BufReader<R>, C> {
+    /// Calls [`BufReader::buffer`] on the inner reader.
+    pub fn buffer(&self) -> &[u8] {
+        self.inner.buffer()
+    }
+
+    /// Calls [`BufReader::capacity`] on the inner reader.
+    pub fn capacity(&self) -> usize {
+        self.inner.capacity()
+    }
+}
+
+impl<R: Seek, C: AsRef<str>> WithContext<BufReader<R>, C> {
+    /// Calls [`BufReader::seek_relative`] on the inner reader.
+    pub fn seek_relative(&mut self, offset: i64) -> std::io::Result<()> {
+        self.as_mut().run_with_context(|inner| inner.seek_relative(offset))
+    }
+}
+
+impl<W: Write, C> WithContext<BufWriter<W>, C> {
+    /// Calls [`BufWriter::buffer`] on the inner writer.
+    pub fn buffer(&self) -> &[u8] {
+        self.inner.buffer()
+    }
+
+    /// Calls [`BufWriter::capacity`] on the inner writer.
+    pub fn capacity(&self) -> usize {
+        self.inner.capacity()
+    }
+}
+
+impl<R: Read, T: ParseSamFields> WithContext<SamReader<R, T>> {
+    /// Returns a [`SamHeaderReader`] wrapped in the same context.
+    ///
+    /// See [`SamReader::read_header`] for more details.
+    pub fn read_header(&mut self) -> WithContext<SamHeaderReader<'_, R>, &str> {
+        self.as_mut().map_inner(|reader| reader.read_header())
+    }
+
+    /// Skips the header of the SAM file.
+    ///
+    /// See [`SamReader::skip_header`] for more details.
+    pub fn skip_header(&mut self) -> std::io::Result<()> {
+        self.as_mut().run_with_context(|reader| reader.skip_header())
+    }
+
+    /// Transforms the iterator into [`SamDataReader`], which parses all
+    /// remaining lines as non-header data lines.
+    ///
+    /// See [`SamReader::read_data`] for more details.
+    pub fn read_data(self) -> WithContext<SamDataReader<R, T>> {
+        self.map_inner(|reader| reader.read_data())
     }
 }

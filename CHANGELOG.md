@@ -20,6 +20,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
   `WithContext`
 - `WithContext::run_with_context` now takes `self` rather than `&mut self` (use
   `as_mut` to get previous behavior)
+- Exposed additional methods on `WithContext` for `BufReader`, `BufWriter`, and `SamReader`
 
 ### Changed
 
