@@ -16,6 +16,8 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - Added implementations of `WriteRecord` for `SamData` and `SamDataView`
 - Added `as_ref` and `as_mut` methods to `WithContext`, supporting `map_inner`
   on references rather than just owned inner types
+- Added `get`, `get_mut`, and `into_inner` for accessing inner type of
+  `WithContext`
 
 ### Changed
 

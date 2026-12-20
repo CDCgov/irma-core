@@ -110,6 +110,27 @@ impl<T, C> WithContext<T, C> {
             description: self.description,
         }
     }
+
+    /// Returns a reference to the inner type.
+    ///
+    /// If being used to run fallible logic, consider using
+    /// [`WithContext::run_with_context`] instead to preserve context.
+    pub fn get(&self) -> &T {
+        &self.inner
+    }
+
+    /// Returns a mutable reference to the inner type.
+    ///
+    /// If being used to run fallible logic, consider using
+    /// [`WithContext::run_with_context`] instead to preserve context.
+    pub fn get_mut(&mut self) -> &mut T {
+        &mut self.inner
+    }
+
+    /// Returns the inner type, discarding the attached context.
+    pub fn into_inner(self) -> T {
+        self.inner
+    }
 }
 
 impl<T, C: AsRef<str>> WithContext<T, C> {
