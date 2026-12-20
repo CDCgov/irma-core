@@ -61,6 +61,23 @@ impl<T, C> WithContext<T, C> {
         }
     }
 
+    /// Maps the inner struct via a fallible closure while retaining the same
+    /// error context. Error context is not added to the error if it occurs.
+    ///
+    /// If a reference or mutable reference should be mapped, first call
+    /// [`as_ref`] or [`as_mut`].
+    ///
+    /// [`as_ref`]: WithContext::as_ref
+    /// [`as_mut`]: WithContext::as_mut
+    pub fn try_map_inner<U, F, E>(self, f: F) -> Result<WithContext<U, C>, E>
+    where
+        F: FnOnce(T) -> Result<U, E>, {
+        Ok(WithContext {
+            inner:       f(self.inner)?,
+            description: self.description,
+        })
+    }
+
     /// Returns a reference to the inner type.
     ///
     /// If being used to run fallible logic, consider using
@@ -80,6 +97,16 @@ impl<T, C> WithContext<T, C> {
     /// Returns the inner type, discarding the attached context.
     pub fn into_inner(self) -> T {
         self.inner
+    }
+
+    /// Returns a reference to the context.
+    ///
+    /// Typically context is automatically added via [`run_with_context`] or the
+    /// trait implementations for [`Read`], [`Write`], or [`Iterator`].
+    ///
+    /// [`run_with_context`]: WithContext::run_with_context
+    pub fn context(&self) -> &C {
+        &self.description
     }
 }
 

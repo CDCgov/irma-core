@@ -17,10 +17,12 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - Added `as_ref` and `as_mut` methods to `WithContext`, supporting `map_inner`
   on references rather than just owned inner types
 - Added `get`, `get_mut`, and `into_inner` for accessing inner type of
-  `WithContext`
+  `WithContext`, and `context` for accessing the context
 - `WithContext::run_with_context` now takes `self` rather than `&mut self` (use
   `as_mut` to get previous behavior)
 - Exposed additional methods on `WithContext` for `BufReader`, `BufWriter`, and `SamReader`
+- Added `WithContext::try_map_inner` for fallible transformations of the inner
+  type
 
 ### Changed
 
