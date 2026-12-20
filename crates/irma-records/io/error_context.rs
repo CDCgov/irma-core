@@ -393,12 +393,14 @@ where
     Fasta(WithContext<FastaReader<R>>),
 }
 
-impl<R: Read> WithContext<FastXReader<R>> {
+impl<R: Read, C> WithContext<FastXReader<R>, C> {
     /// Returns the type of record that the [`FastXReader`] is parsing.
     pub fn record_type(&self) -> FastXType {
         self.inner.record_type()
     }
+}
 
+impl<R: Read, C: Into<String>> WithContext<FastXReader<R>, C> {
     /// Moves the context inside each variant so that the reader type can be
     /// matched on.
     pub fn dispatch(self) -> DispatchFastX<R> {
