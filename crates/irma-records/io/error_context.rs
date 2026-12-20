@@ -41,57 +41,6 @@ impl<T> WithContext<T> {
             description: description.into(),
         }
     }
-
-    /// Returns a [`WithContext`] containing an immutable reference to the inner
-    /// type.
-    ///
-    /// See [`WithContext::as_mut`] for an example with a mutable reference.
-    pub fn as_ref(&self) -> WithContext<&T, &str> {
-        WithContext {
-            inner:       &self.inner,
-            description: &self.description,
-        }
-    }
-
-    /// Returns a [`WithContext`] containing a mutable reference to the inner
-    /// type.
-    ///
-    /// This is useful when [`map_inner`] must be called, but only a mutable
-    /// reference should be mapped, not the owned type.
-    ///
-    /// ## Example
-    ///
-    /// ```
-    /// # use irma_records::io::WithContext;
-    /// let iterator = [
-    ///     Ok("Header 1"),
-    ///     Ok("Header 2"),
-    ///     Ok("Body 1"),
-    ///     Ok("Body 2"),
-    ///     Err(std::io::Error::other("Invalid record")),
-    /// ]
-    /// .into_iter();
-    ///
-    /// let mut iter_with_context = WithContext::new(iterator, "Failed to parse file");
-    ///
-    /// let header_lines = iter_with_context.as_mut().map_inner(|iter| iter.take(2));
-    ///
-    /// for header in header_lines {
-    ///     // Do logic
-    /// }
-    ///
-    /// for body in iter_with_context {
-    ///     // Do logic
-    /// }
-    /// ```
-    ///
-    /// [`map_inner`]: WithContext::map_inner
-    pub fn as_mut(&mut self) -> WithContext<&mut T, &str> {
-        WithContext {
-            inner:       &mut self.inner,
-            description: &self.description,
-        }
-    }
 }
 
 impl<T, C> WithContext<T, C> {
@@ -138,11 +87,66 @@ impl<T, C: AsRef<str>> WithContext<T, C> {
     /// if it fails.
     ///
     /// Many traits such as [`Iterator`], [`Write`], and [`Read`] are exposed on
-    /// [`WithContext`], but for custom methods, this can be used.
-    pub fn run_with_context<F, R>(&mut self, f: F) -> std::io::Result<R>
+    /// [`WithContext`], but for custom methods, this can be used. To take
+    /// `self` by reference, first call [`as_ref`] or [`as_mut`].
+    ///
+    /// [`as_ref`]: WithContext::as_ref
+    /// [`as_mut`]: WithContext::as_mut
+    pub fn run_with_context<F, R>(self, f: F) -> std::io::Result<R>
     where
-        F: FnOnce(&mut T) -> std::io::Result<R>, {
-        Ok(f(&mut self.inner).with_context(self.description.as_ref())?)
+        F: FnOnce(T) -> std::io::Result<R>, {
+        Ok(f(self.inner).with_context(self.description.as_ref())?)
+    }
+
+    /// Returns a [`WithContext`] containing an immutable reference to the inner
+    /// type.
+    ///
+    /// See [`WithContext::as_mut`] for an example with a mutable reference.
+    pub fn as_ref(&self) -> WithContext<&T, &str> {
+        WithContext {
+            inner:       &self.inner,
+            description: self.description.as_ref(),
+        }
+    }
+
+    /// Returns a [`WithContext`] containing a mutable reference to the inner
+    /// type.
+    ///
+    /// This is useful when [`map_inner`] must be called, but only a mutable
+    /// reference should be mapped, not the owned type.
+    ///
+    /// ## Example
+    ///
+    /// ```
+    /// # use irma_records::io::WithContext;
+    /// let iterator = [
+    ///     Ok("Header 1"),
+    ///     Ok("Header 2"),
+    ///     Ok("Body 1"),
+    ///     Ok("Body 2"),
+    ///     Err(std::io::Error::other("Invalid record")),
+    /// ]
+    /// .into_iter();
+    ///
+    /// let mut iter_with_context = WithContext::new(iterator, "Failed to parse file");
+    ///
+    /// let header_lines = iter_with_context.as_mut().map_inner(|iter| iter.take(2));
+    ///
+    /// for header in header_lines {
+    ///     // Do logic
+    /// }
+    ///
+    /// for body in iter_with_context {
+    ///     // Do logic
+    /// }
+    /// ```
+    ///
+    /// [`map_inner`]: WithContext::map_inner
+    pub fn as_mut(&mut self) -> WithContext<&mut T, &str> {
+        WithContext {
+            inner:       &mut self.inner,
+            description: self.description.as_ref(),
+        }
     }
 }
 
@@ -200,61 +204,57 @@ where
 
 impl<W: Write, C: AsRef<str>> Write for WithContext<W, C> {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.run_with_context(|writer| writer.write(buf))
+        self.as_mut().run_with_context(|writer| writer.write(buf))
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
-        self.run_with_context(|writer| writer.flush())
+        self.as_mut().run_with_context(|writer| writer.flush())
     }
 
     fn write_vectored(&mut self, bufs: &[std::io::IoSlice<'_>]) -> std::io::Result<usize> {
-        self.run_with_context(|writer| writer.write_vectored(bufs))
+        self.as_mut().run_with_context(|writer| writer.write_vectored(bufs))
     }
 
     fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
-        self.run_with_context(|writer| writer.write_all(buf))
+        self.as_mut().run_with_context(|writer| writer.write_all(buf))
     }
 
     fn write_fmt(&mut self, args: std::fmt::Arguments<'_>) -> std::io::Result<()> {
-        self.run_with_context(|writer| writer.write_fmt(args))
+        self.as_mut().run_with_context(|writer| writer.write_fmt(args))
     }
 }
 
 impl<W: Finish, C: AsRef<str>> Finish for WithContext<W, C> {
     fn finish(self) -> std::io::Result<()> {
-        // Cannot use run_with_context since self is consumed
-        self.inner.finish().with_context(self.description.as_ref())?;
-        Ok(())
+        self.run_with_context(|inner| inner.finish())
     }
 }
 
 impl<R: Read, C: AsRef<str>> Read for WithContext<R, C> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read(buf))
+        self.as_mut().run_with_context(|inner| inner.read(buf))
     }
 
     fn read_vectored(&mut self, bufs: &mut [std::io::IoSliceMut<'_>]) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read_vectored(bufs))
+        self.as_mut().run_with_context(|inner| inner.read_vectored(bufs))
     }
 
     fn read_to_end(&mut self, buf: &mut Vec<u8>) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read_to_end(buf))
+        self.as_mut().run_with_context(|inner| inner.read_to_end(buf))
     }
 
     fn read_to_string(&mut self, buf: &mut String) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read_to_string(buf))
+        self.as_mut().run_with_context(|inner| inner.read_to_string(buf))
     }
 
     fn read_exact(&mut self, buf: &mut [u8]) -> std::io::Result<()> {
-        self.run_with_context(|inner| inner.read_exact(buf))
+        self.as_mut().run_with_context(|inner| inner.read_exact(buf))
     }
 }
 
 impl<R: BufRead, C: AsRef<str>> BufRead for WithContext<R, C> {
     fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-        // Cannot use run_with_context because lifetime of output must be tied
-        // to lifetime of input
-        Ok(self.inner.fill_buf().with_context(self.description.as_ref())?)
+        self.as_mut().run_with_context(|inner| inner.fill_buf())
     }
 
     fn consume(&mut self, amount: usize) {
@@ -262,15 +262,15 @@ impl<R: BufRead, C: AsRef<str>> BufRead for WithContext<R, C> {
     }
 
     fn read_until(&mut self, byte: u8, buf: &mut Vec<u8>) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read_until(byte, buf))
+        self.as_mut().run_with_context(|inner| inner.read_until(byte, buf))
     }
 
     fn skip_until(&mut self, byte: u8) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.skip_until(byte))
+        self.as_mut().run_with_context(|inner| inner.skip_until(byte))
     }
 
     fn read_line(&mut self, buf: &mut String) -> std::io::Result<usize> {
-        self.run_with_context(|inner| inner.read_line(buf))
+        self.as_mut().run_with_context(|inner| inner.read_line(buf))
     }
 }
 
