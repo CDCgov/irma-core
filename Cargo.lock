@@ -507,7 +507,7 @@ checksum = "7e4ed0bf7436019eef56a2c8f4a7a7b420b63852ef94040b93a82877682feb14"
 [[package]]
 name = "zoe"
 version = "0.0.38-dev"
-source = "git+https://github.com/CDCgov/zoe.git#c670daa936747652165b698fc6613571d69a099c"
+source = "git+https://github.com/CDCgov/zoe.git#61591eafb960201d74d2bb00e438ae4da95f9cb3"
 dependencies = [
  "multiversion",
  "rand",

@@ -90,9 +90,10 @@ trait PairedStruct<T> {
     /// An error type of [`PairedErrors`] is used to indicate whether the first
     /// or second data field failed to map. This function short-circuits if the
     /// first field fails to map.
-    fn try_map<U, F>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
+    fn try_map<U, F, E>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
     where
-        F: Fn(T) -> std::io::Result<U>;
+        F: Fn(T) -> Result<U, E>,
+        E: Into<std::io::Error>;
 }
 
 impl<R> PairedStruct<R> for RecordReaders<R> {
@@ -107,13 +108,14 @@ impl<R> PairedStruct<R> for RecordReaders<R> {
         }
     }
 
-    fn try_map<U, F>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
+    fn try_map<U, F, E>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
     where
-        F: Fn(R) -> std::io::Result<U>, {
-        let reader1 = op(self.reader1).map_err(PairedErrors::Err1)?;
+        F: Fn(R) -> Result<U, E>,
+        E: Into<std::io::Error>, {
+        let reader1 = op(self.reader1).map_err(|err| PairedErrors::Err1(err.into()))?;
         let reader2 = self
             .reader2
-            .map(|reader2| op(reader2).map_err(PairedErrors::Err2))
+            .map(|reader2| op(reader2).map_err(|err| PairedErrors::Err2(err.into())))
             .transpose()?;
 
         Ok(RecordReaders { reader1, reader2 })
@@ -132,12 +134,13 @@ impl<W> PairedStruct<W> for PairedWriters<W> {
         }
     }
 
-    fn try_map<U, F>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
+    fn try_map<U, F, E>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
     where
-        F: Fn(W) -> std::io::Result<U>, {
+        F: Fn(W) -> Result<U, E>,
+        E: Into<std::io::Error>, {
         Ok(PairedWriters {
-            writer1: op(self.writer1).map_err(PairedErrors::Err1)?,
-            writer2: op(self.writer2).map_err(PairedErrors::Err2)?,
+            writer1: op(self.writer1).map_err(|err| PairedErrors::Err1(err.into()))?,
+            writer2: op(self.writer2).map_err(|err| PairedErrors::Err2(err.into()))?,
         })
     }
 }
@@ -154,11 +157,14 @@ impl<W> PairedStruct<W> for RecordWriters<W> {
         }
     }
 
-    fn try_map<U, F>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
+    fn try_map<U, F, E>(self, op: F) -> Result<Self::Paired<U>, PairedErrors>
     where
-        F: Fn(W) -> std::io::Result<U>, {
+        F: Fn(W) -> Result<U, E>,
+        E: Into<std::io::Error>, {
         match self {
-            RecordWriters::SingleEnd(w) => op(w).map_err(PairedErrors::Err1).map(RecordWriters::SingleEnd),
+            RecordWriters::SingleEnd(w) => op(w)
+                .map_err(|err| PairedErrors::Err1(err.into()))
+                .map(RecordWriters::SingleEnd),
             RecordWriters::PairedEnd(w) => w.try_map(op).map(RecordWriters::PairedEnd),
         }
     }

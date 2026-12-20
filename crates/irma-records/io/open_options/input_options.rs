@@ -387,7 +387,7 @@ where
 
         InputOptions {
             context: self.context.with_reader1(ReaderType::FastQ),
-            input:   FastQReader::from_readable(src).map_err(PairedErrors::Err1),
+            input:   FastQReader::from_readable(src).map_err(|err| PairedErrors::Err1(err.into())),
         }
     }
 
@@ -405,7 +405,7 @@ where
 
         InputOptions {
             context: self.context.with_reader1(ReaderType::Fasta),
-            input:   FastaReader::from_readable(src).map_err(PairedErrors::Err1),
+            input:   FastaReader::from_readable(src).map_err(|err| PairedErrors::Err1(err.into())),
         }
     }
 
@@ -453,7 +453,7 @@ where
 
         InputOptions {
             context: self.context.with_reader1(ReaderType::Sam),
-            input:   SamReader::from_readable(src).map_err(PairedErrors::Err1),
+            input:   SamReader::from_readable(src).map_err(|err| PairedErrors::Err1(err.into())),
         }
     }
 }
