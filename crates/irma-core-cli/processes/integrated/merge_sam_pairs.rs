@@ -7,7 +7,10 @@ use irma_records::{
     sam::{PairedMergeStats, pair_and_merge},
 };
 use std::{io::Write, path::PathBuf};
-use zoe::{data::sam::*, iter_utils::ProcessResultsExt};
+use zoe::{
+    data::{sam::*, views::AsView},
+    iter_utils::ProcessResultsExt,
+};
 
 #[derive(Args, Debug)]
 pub struct MergeSAMArgs {
@@ -91,14 +94,17 @@ pub fn merge_sam_pairs_process(args: MergeSAMArgs) -> Result<(), std::io::Error>
         .parse_fasta()
         .open()?;
 
-    let mut reference = ref_reader.next().ok_or_else(|| {
+    let reference = ref_reader.next().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!("No valid fasta data in file: {file}", file = args.fasta_reference.display()),
         )
     })??;
+    let mut reference = reference.as_view();
 
-    let Some(new_len) = reference.header.split_ascii_whitespace().next().map(str::len) else {
+    // split_ascii_whitespace ignores leading whitespace and is empty if line is
+    // all whitespace
+    let Some(new_header) = reference.header.split_ascii_whitespace().next() else {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             format!(
@@ -107,7 +113,7 @@ pub fn merge_sam_pairs_process(args: MergeSAMArgs) -> Result<(), std::io::Error>
             ),
         ));
     };
-    reference.header.truncate(new_len);
+    reference.header = new_header;
 
     const ONE_MB: usize = 2usize.pow(20);
 
@@ -150,7 +156,7 @@ pub fn merge_sam_pairs_process(args: MergeSAMArgs) -> Result<(), std::io::Error>
             }
         });
 
-        for record in pair_and_merge(filtered, &reference.sequence, args.bowtie_format, &mut stats) {
+        for record in pair_and_merge(filtered, reference.sequence, args.bowtie_format, &mut stats) {
             writeln!(sam_writer, "{record}")?;
         }
 
