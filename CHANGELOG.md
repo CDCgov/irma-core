@@ -23,6 +23,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - Exposed additional methods on `WithContext` for `BufReader`, `BufWriter`, and `SamReader`
 - Added `WithContext::try_map_inner` for fallible transformations of the inner
   type
+- Implemented `Finish` for `BamWriter`
 
 ### Changed
 

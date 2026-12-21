@@ -6,6 +6,7 @@ use std::{
     io::{BufWriter, Cursor, Empty, LineWriter, PipeWriter, Sink, Stderr, Stdout, Write},
     process::ChildStdin,
 };
+use zoe::data::bam::writer::{BamWriter, BlockCompressor};
 
 /// A trait allowing a writer to be finished, which may include flushing,
 /// writing any footers, etc.
@@ -20,6 +21,17 @@ use std::{
 pub trait Finish {
     /// Finalizes the writer, performing flushing, writing any footers, etc.
     fn finish(self) -> std::io::Result<()>;
+}
+
+impl<W: Write, C: BlockCompressor> Finish for BamWriter<'_, W, C> {
+    /// Calls [`BamWriter::finish`] as implemented in *Zoe*.
+    ///
+    /// Note that this does not recursively call `finish` on the inner writer,
+    /// so pathological usages like a [`BamWriter`] writing to a [`GzEncoder`]
+    /// may not finish properly. In practice, this is not a concern.
+    fn finish(self) -> std::io::Result<()> {
+        self.finish().map_err(Into::into)
+    }
 }
 
 impl<W: Write + Finish> Finish for GzEncoder<W> {
