@@ -66,6 +66,26 @@ define_whichever! {
     impl Write for WriteFileZipStdout {}
 }
 
+define_whichever! {
+    /// An enum unifying writing to a regular file and a gzip compressed file.
+    ///
+    /// A [`BufWriter`] is used for all variants, and all variants are wrapped
+    /// in [`WriterWithContext`] to add context to write errors.
+    ///
+    /// ## Limitations
+    ///
+    /// Currently only the default level of compression is exposed.
+    #[derive(Debug)]
+    pub enum WriteFileZip {
+        /// A writer for a regular uncompressed file.
+        File(WithContext<BufWriter<File>>),
+        /// A writer for a gzip compressed file.
+        Zipped(WithContext<GzEncoder<BufWriter<File>>>),
+    }
+
+    impl Write for WriteFileZip {}
+}
+
 impl WriteFileStdout {
     /// Creates a new [`WriteFileStdout`] from an optional filename. If a path
     /// is not provided, `stdout` is used.
@@ -166,6 +186,46 @@ impl WriteFileZipStdout {
     }
 }
 
+impl WriteFileZip {
+    /// Creates a new [`WriteFileZip`] from a filename.
+    ///
+    /// ## Errors
+    ///
+    /// Any IO errors when creating the file are propagated. Any failed writes
+    /// will have context added including the path.
+    pub fn create(path: impl AsRef<Path>) -> std::io::Result<Self> {
+        let file = File::create(&path)?;
+        let bufwriter = BufWriter::new(file);
+
+        let writer = if is_gz(&path) {
+            Self::Zipped(
+                GzEncoder::new(bufwriter, Compression::default()).with_path_context("Failed to write to zipped file", path),
+            )
+        } else {
+            Self::File(bufwriter.with_path_context("Failed to write to file", path))
+        };
+
+        Ok(writer)
+    }
+
+    /// Similar to [`WriteFileZip::create`], but uses a specified `capacity` for
+    /// the underlying [`BufWriter`].
+    pub fn with_capacity(capacity: usize, path: impl AsRef<Path>) -> std::io::Result<Self> {
+        let file = File::create(&path)?;
+        let bufwriter = BufWriter::with_capacity(capacity, file);
+
+        let writer = if is_gz(&path) {
+            Self::Zipped(
+                GzEncoder::new(bufwriter, Compression::default()).with_path_context("Failed to write to zipped file", path),
+            )
+        } else {
+            Self::File(bufwriter.with_path_context("Failed to write to file", path))
+        };
+
+        Ok(writer)
+    }
+}
+
 impl Finish for WriteFileStdoutInner {
     fn finish(self) -> std::io::Result<()> {
         match self {
@@ -178,6 +238,25 @@ impl Finish for WriteFileStdoutInner {
 impl Finish for WriteFileStdout {
     fn finish(self) -> std::io::Result<()> {
         self.0.finish()
+    }
+}
+
+impl Finish for WriteFileZipStdout {
+    fn finish(self) -> std::io::Result<()> {
+        match self {
+            WriteFileZipStdout::File(writer) => writer.finish(),
+            WriteFileZipStdout::Zipped(writer) => writer.finish(),
+            WriteFileZipStdout::Stdout(writer) => writer.finish(),
+        }
+    }
+}
+
+impl Finish for WriteFileZip {
+    fn finish(self) -> std::io::Result<()> {
+        match self {
+            WriteFileZip::File(writer) => writer.finish(),
+            WriteFileZip::Zipped(writer) => writer.finish(),
+        }
     }
 }
 

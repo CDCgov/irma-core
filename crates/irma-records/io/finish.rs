@@ -1,4 +1,4 @@
-use crate::io::{PairedWriters, RecordWriters, WriteFileZipStdout};
+use crate::io::{PairedWriters, RecordWriters};
 use flate2::write::GzEncoder;
 use std::{
     collections::VecDeque,
@@ -54,16 +54,6 @@ impl<W: Finish> Finish for RecordWriters<W> {
         match self {
             RecordWriters::SingleEnd(inner) => inner.finish(),
             RecordWriters::PairedEnd(inner) => inner.finish(),
-        }
-    }
-}
-
-impl Finish for WriteFileZipStdout {
-    fn finish(self) -> std::io::Result<()> {
-        match self {
-            WriteFileZipStdout::File(writer) => writer.finish(),
-            WriteFileZipStdout::Zipped(writer) => writer.finish(),
-            WriteFileZipStdout::Stdout(writer) => writer.finish(),
         }
     }
 }

@@ -26,6 +26,7 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
 - Added `WithContext::try_map_inner` for fallible transformations of the inner
   type
 - Implemented `Finish` for `BamWriter`
+- Added `WriteFileZip` for writing to a regular file or a zipped file
 
 ### Changed
 
