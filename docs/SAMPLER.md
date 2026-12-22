@@ -15,6 +15,10 @@ Percent targets must be provided as an integer [0-100] and may not provide an ex
 - If a `--percent-target` of 100 is provided, no downsampling will occur. This could be useful for de-interleaving without downsampling.
 - If a `--subsample-target` is provided that is *greater* than the amount of sequences in the input, the process will succeed and give an output that is identical to the input, but provide a warning for the user.
 
+*Note:* if a very large `--subsample-target` is provided for a [streamed input],
+such as greater than 100 million reads, it is possible that `sampler` may crash
+due to needing to allocate large amounts of memory up-front.
+
 ## Random number generation and seeds
 
 `sampler` uses the `Xoshiro256StarStar` random number generator, which requires

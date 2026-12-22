@@ -25,6 +25,8 @@ use zoe::{
     },
 };
 
+const RESERVOIR_WARNING_THRESHOLD: usize = 100_000_000;
+
 #[derive(Args, Debug)]
 pub struct SamplerArgs {
     /// Path to FASTQ, FASTA, or .gz file to be sampled
@@ -319,6 +321,11 @@ where
                     }
                 };
             } else {
+                if target > RESERVOIR_WARNING_THRESHOLD {
+                    eprintln!(
+                        "Sampler Warning: Target sample size ({target}) exceeds {RESERVOIR_WARNING_THRESHOLD} reads; sampling may use substantial memory and potentially crash above this amount."
+                    );
+                }
                 let samples = downsample_reservoir(iterator.inspect(|_| total_original += 1), &mut rng, target);
                 total_downsampled = samples.len();
                 samples.into_iter().write_records(writer)?;

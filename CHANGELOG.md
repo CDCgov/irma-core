@@ -27,6 +27,8 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
   type
 - Implemented `Finish` for `BamWriter`
 - Added `WriteFileZip` for writing to a regular file or a zipped file
+- Added warning in `sampler` for read targets above 100 million if reservoir
+  sampling is occurring
 
 ### Changed
 
