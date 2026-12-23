@@ -1,5 +1,5 @@
 use crate::io::{
-    OptionalPaths, RecordWriters, WithContext, WriteFileStdout, WriteFileZipStdout,
+    OptionalPaths, RecordWriters, WithContext, WriteFileStdout, WriteFileZip, WriteFileZipStdout,
     context::{OutputContext, PairedErrors},
     open_options::PairedStruct,
 };
@@ -15,7 +15,7 @@ use std::{
 ///
 /// - Handling unpaired or paired inputs
 /// - Interpreting the paths in multiple ways, such as [`File`],
-///   [`WriteFileStdout`], and [`WriteFileZipStdout`]
+///   [`WriteFileStdout`], [`WriteFileZip`], and [`WriteFileZipStdout`]
 /// - Automatically adding context including the path and record type (if
 ///   applicable) to any errors while creating the file or writing to the file
 /// - Altering the capacity of the [`BufWriter`]
@@ -24,7 +24,8 @@ use std::{
 ///
 /// 1. Select the appropriate constructor:
 ///    - [`OutputOptions::new_from_path`]: This is used when a single output
-///      file is being created from a path, compatible with [`File`].
+///      file is being created from a path, compatible with [`File`] or
+///      [`WriteFileZip`].
 ///    - [`OutputOptions::new_from_opt_path`]: This is used when a single output
 ///      file is being created from an optional path, compatible with
 ///      [`WriteFileStdout`] and [`WriteFileZipStdout`]. If the path is not
@@ -39,6 +40,8 @@ use std::{
 /// 3. Call a method to interpret the path as something readable. The options
 ///    may differ depending on the constructor used.
 ///    - `use_file`: Interpret the path as a regular file ([`File`])
+///    - `use_file_or_zip`: Interpret the path as a regular or zipped file
+///      ([`WriteFileZip`])
 ///    - `use_file_or_stdout`: Interpret the path as a regular file or stdout if
 ///      no path is provided ([`WriteFileStdout`])
 ///    - `use_file_zip_or_stdout`: Interpret the path as a regular file, zipped
@@ -93,6 +96,24 @@ impl<'a> OutputOptions<'a, &'a Path> {
     /// Interprets the path using [`File`] for writing.
     pub fn use_file(self) -> OutputOptions<'a, File> {
         let output = self.output.and_then(|path| File::create(path).map_err(PairedErrors::Err1));
+
+        OutputOptions {
+            context: self.context,
+            output,
+            capacity: self.capacity,
+        }
+    }
+
+    /// Interprets the path using [`WriteFileZip`] for writing.
+    pub fn use_file_or_zip(self) -> OutputOptions<'a, WriteFileZip> {
+        let output = self.output.and_then(|path| {
+            if let Some(capacity) = self.capacity {
+                WriteFileZip::with_capacity(capacity, path)
+            } else {
+                WriteFileZip::create(path)
+            }
+            .map_err(PairedErrors::Err1)
+        });
 
         OutputOptions {
             context: self.context,
@@ -217,6 +238,23 @@ impl<'a> OutputOptions<'a, RecordWriters<&'a Path>> {
             capacity: self.capacity,
         }
     }
+
+    /// Interprets the path(s) using [`WriteFileZip`] for writing.
+    pub fn use_file_or_zip(self) -> OutputOptions<'a, RecordWriters<WriteFileZip>> {
+        OutputOptions {
+            context:  self.context,
+            output:   self.output.and_then(|writers| {
+                writers.try_map(|path| {
+                    if let Some(capacity) = self.capacity {
+                        WriteFileZip::with_capacity(capacity, path)
+                    } else {
+                        WriteFileZip::create(path)
+                    }
+                })
+            }),
+            capacity: self.capacity,
+        }
+    }
 }
 
 impl<'a> OutputOptions<'a, OptionalPaths<'a>> {
@@ -336,6 +374,22 @@ impl<'a> OutputOptions<'a, Stdout> {
     }
 }
 
+impl<'a> OutputOptions<'a, WriteFileZip> {
+    /// Opens the [`WriteFileZip`].
+    ///
+    /// ## Errors
+    ///
+    /// If a path was provided, IO errors when creating the file are propagated.
+    /// Context is added that includes the path. Any failed writes will also
+    /// have similar context added (by definition of [`WriteFileZip`]).
+    pub fn open(self) -> std::io::Result<WriteFileZip> {
+        match self.output {
+            Ok(writer) => Ok(writer),
+            Err(e) => Err(self.context.add_context(e).into()),
+        }
+    }
+}
+
 impl<'a> OutputOptions<'a, WriteFileStdout> {
     /// Opens the [`WriteFileStdout`].
     ///
@@ -391,6 +445,23 @@ impl<'a> OutputOptions<'a, RecordWriters<File>> {
         });
 
         Ok(with_bufwriter)
+    }
+}
+
+impl<'a> OutputOptions<'a, RecordWriters<WriteFileZip>> {
+    /// Opens the potentially paired [`WriteFileZip`] outputs.
+    ///
+    /// ## Errors
+    ///
+    /// If a path was provided for the first input, IO errors when creating the
+    /// file are propagated. Context is added that includes the path. Any failed
+    /// writes will also have similar context added (by definition of
+    /// [`WriteFileZip`]).
+    pub fn open(self) -> std::io::Result<RecordWriters<WriteFileZip>> {
+        match self.output {
+            Ok(writer) => Ok(writer),
+            Err(e) => Err(self.context.add_context(e).into()),
+        }
     }
 }
 
