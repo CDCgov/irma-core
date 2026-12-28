@@ -36,6 +36,8 @@ is roughly based on [Keep a Changelog], and this project tries to adheres to
   with a generic controlling how zipped decoding occurs
 - `preprocess` now automatically changes `--min-length 0` to `--min-length 1`
 - `WriteRecord` now has a blanket implementation on `Result`
+- Switch the `flate2` dependency to use the `sirocco` backend for better
+  performance and compression
 
 ### Fixed
 

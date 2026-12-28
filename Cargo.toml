@@ -21,10 +21,13 @@ readme = "README.md"
 zoe = { git = "https://github.com/CDCgov/zoe.git", default-features = false, features = [
     "multiversion",
     "rand",
-    "dev-sam-reader-stages"
+    "dev-sam-reader-stages",
 ] }
 foldhash = "0.2"
-flate2 = "1"
+flate2 = { version = "1.2", default-features = false, features = [
+    "sirocco",
+    "runtime_detection",
+] }
 
 [workspace.lints.rust]
 stable_features = "allow"
